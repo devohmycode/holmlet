@@ -2688,5 +2688,15 @@
  "{n} · {f} von {t} fehlgeschlagen": "{n} · فشل {f} من {t}",
  "{n} · {e}": "{n} · {e}",
  "RSS-Feeds": "خلاصات RSS",
- "Noch keine Artikel.": "لا توجد مقالات بعد."
+ "Noch keine Artikel.": "لا توجد مقالات بعد.",
+ "Alle Feeds": "كل الخلاصات",
+ "Mit Stern": "المميّزة بنجمة",
+ "Mit Stern markieren": "تمييز بنجمة",
+ "Stern entfernen": "إزالة النجمة",
+ "Als gelesen markieren": "تعليم كمقروء",
+ "Als ungelesen markieren": "تعليم كغير مقروء",
+ "Im Browser öffnen": "فتح في المتصفح",
+ "Alle als gelesen markieren": "تعليم الكل كمقروء",
+ "{n} neue Artikel": "{n} مقالات جديدة",
+ "Nichts Ungelesenes.": "لا شيء غير مقروء."
 }

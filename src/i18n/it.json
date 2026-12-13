@@ -2688,5 +2688,15 @@
  "{n} · {f} von {t} fehlgeschlagen": "{n} · {f} su {t} non riusciti",
  "{n} · {e}": "{n} · {e}",
  "RSS-Feeds": "Feed RSS",
- "Noch keine Artikel.": "Ancora nessun articolo."
+ "Noch keine Artikel.": "Ancora nessun articolo.",
+ "Alle Feeds": "Tutti i feed",
+ "Mit Stern": "Speciali",
+ "Mit Stern markieren": "Aggiungi stella",
+ "Stern entfernen": "Rimuovi stella",
+ "Als gelesen markieren": "Segna come letto",
+ "Als ungelesen markieren": "Segna come non letto",
+ "Im Browser öffnen": "Apri nel browser",
+ "Alle als gelesen markieren": "Segna tutti come letti",
+ "{n} neue Artikel": "{n} nuovi articoli",
+ "Nichts Ungelesenes.": "Niente da leggere."
 }

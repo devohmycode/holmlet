@@ -1,7 +1,7 @@
 //! The thread that fetches feeds in the background, named `feeds` for the meter.
 //!
-//! It owns the database, so nothing else writes to it: the pages ask through `holmlet_feeds_refresh`, which only sends it a
-//! message. It sleeps until the next feed falls due (schedule.rs), fetches the feeds due, four at a time, keeps the results, and
+//! It writes the fetches to the database; the page's own connection (commands.rs) only reads and marks articles read or
+//! starred. The pages ask for a fetch through `holmlet_feeds_refresh`, which only sends it a message. It sleeps until the next feed falls due (schedule.rs), fetches the feeds due, four at a time, keeps the results, and
 //! tells the pages what changed (`feeds://updated`, one report per feed). Asked to, it fetches one feed or all of them at once.
 //!
 //! It starts with the app only when the database exists, so an app that never used the reader pays nothing; else the first
@@ -36,7 +36,7 @@ enum Ask {
 
 static WORKER: OnceLock<Mutex<Option<UnboundedSender<Ask>>>> = OnceLock::new();
 
-fn database(app: &AppHandle) -> Option<PathBuf> {
+pub(crate) fn database(app: &AppHandle) -> Option<PathBuf> {
     crate::portable::app_data_dir(app).ok().map(|dir| dir.join("feeds.db"))
 }
 

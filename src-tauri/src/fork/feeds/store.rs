@@ -91,6 +91,63 @@ ALTER TABLE feeds ADD COLUMN tried_at INTEGER;
 UPDATE feeds SET tried_at = fetched_at;
 "#];
 
+/// A feed as the page lists it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FeedRow {
+    pub id: i64,
+    pub address: String,
+    /// The user's name for it, else the feed's own title.
+    pub title: Option<String>,
+    pub site: Option<String>,
+    pub icon: Option<String>,
+    pub folder: Option<i64>,
+    pub error: Option<String>,
+    pub suspended: bool,
+    pub unread: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct FolderRow {
+    pub id: i64,
+    pub name: String,
+}
+
+/// Where a page of articles starts: after the article at `at` with id `id`, in newest-first order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Cursor {
+    pub at: i64,
+    pub id: i64,
+}
+
+/// Which articles a page lists: one feed's, one folder's or all; only unread or only starred ones.
+#[derive(Debug, Clone, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ArticleQuery {
+    pub feed: Option<i64>,
+    pub folder: Option<i64>,
+    pub unread: bool,
+    pub starred: bool,
+    pub before: Option<Cursor>,
+    pub limit: usize,
+}
+
+/// An article as the list shows it: no content, the start of its text.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArticleRow {
+    pub id: i64,
+    pub feed: i64,
+    pub title: Option<String>,
+    pub author: Option<String>,
+    /// Its date, or when it was first seen when it has none: seconds since 1970.
+    pub at: i64,
+    pub link: Option<String>,
+    pub preview: String,
+    pub read: bool,
+    pub starred: bool,
+}
+
 /// What a fetch left for one feed, as the page is told.
 #[derive(Debug, Default, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -305,6 +362,97 @@ impl Store {
     /// The article's row id, by its feed and its identifier there.
     pub fn article(&self, feed: i64, key: &str) -> rusqlite::Result<Option<i64>> {
         self.db.query_row("SELECT id FROM articles WHERE feed = ?1 AND key = ?2", params![feed, key], |row| row.get(0)).optional()
+    }
+
+    /// Every feed, in its folder's order then its own, with how many of its articles are unread.
+    pub fn feeds(&self) -> rusqlite::Result<Vec<FeedRow>> {
+        let mut rows = self.db.prepare_cached(
+            "SELECT f.id, f.address, coalesce(f.name, f.title), f.site, f.icon, f.folder, f.error, f.suspended,
+                 (SELECT count(*) FROM articles a WHERE a.feed = f.id AND a.read = 0)
+             FROM feeds f LEFT JOIN folders d ON d.id = f.folder
+             ORDER BY d.position, d.name, f.position, coalesce(f.name, f.title, f.address) COLLATE NOCASE",
+        )?;
+        let feeds = rows
+            .query_map([], |r| {
+                Ok(FeedRow {
+                    id: r.get(0)?,
+                    address: r.get(1)?,
+                    title: r.get(2)?,
+                    site: r.get(3)?,
+                    icon: r.get(4)?,
+                    folder: r.get(5)?,
+                    error: r.get(6)?,
+                    suspended: r.get(7)?,
+                    unread: r.get(8)?,
+                })
+            })?
+            .collect();
+        feeds
+    }
+
+    pub fn folders(&self) -> rusqlite::Result<Vec<FolderRow>> {
+        let mut rows = self.db.prepare_cached("SELECT id, name FROM folders ORDER BY position, name COLLATE NOCASE")?;
+        let folders = rows.query_map([], |r| Ok(FolderRow { id: r.get(0)?, name: r.get(1)? }))?.collect();
+        folders
+    }
+
+    /// One page of articles, newest first: those after `query.before` in that order, so a page never repeats or skips one when
+    /// articles arrive in between.
+    pub fn articles(&self, query: &ArticleQuery) -> rusqlite::Result<Vec<ArticleRow>> {
+        let (at, id) = query.before.map_or((i64::MAX, i64::MAX), |c| (c.at, c.id));
+        let mut rows = self.db.prepare_cached(
+            "SELECT a.id, a.feed, a.title, a.author, coalesce(a.published, a.first_seen) AS at, a.link, substr(a.text, 1, 240),
+                 a.read, a.starred
+             FROM articles a JOIN feeds f ON f.id = a.feed
+             WHERE (?1 IS NULL OR a.feed = ?1) AND (?2 IS NULL OR f.folder = ?2) AND (?3 = 0 OR a.read = 0) AND (?4 = 0 OR a.starred = 1)
+                 AND (at < ?5 OR (at = ?5 AND a.id < ?6))
+             ORDER BY at DESC, a.id DESC LIMIT ?7",
+        )?;
+        let limit = query.limit.clamp(1, 500) as i64;
+        let params = params![query.feed, query.folder, query.unread, query.starred, at, id, limit];
+        let articles = rows
+            .query_map(params, |r| {
+                Ok(ArticleRow {
+                    id: r.get(0)?,
+                    feed: r.get(1)?,
+                    title: r.get(2)?,
+                    author: r.get(3)?,
+                    at: r.get(4)?,
+                    link: r.get(5)?,
+                    preview: r.get(6)?,
+                    read: r.get(7)?,
+                    starred: r.get(8)?,
+                })
+            })?
+            .collect();
+        articles
+    }
+
+    /// Marks the articles read or unread.
+    pub fn mark(&mut self, articles: &[i64], read: bool) -> rusqlite::Result<()> {
+        let tx = self.db.transaction()?;
+        {
+            let mut mark = tx.prepare_cached("UPDATE articles SET read = ?2 WHERE id = ?1")?;
+            for id in articles {
+                mark.execute(params![id, read])?;
+            }
+        }
+        tx.commit()
+    }
+
+    /// Marks read every article of the feed, the folder or all feeds that arrived by `until` (seconds, first seen): one that
+    /// arrives while the user decides stays unread. Gives how many changed.
+    pub fn mark_all(&self, feed: Option<i64>, folder: Option<i64>, until: i64) -> rusqlite::Result<usize> {
+        self.db.execute(
+            "UPDATE articles SET read = 1 WHERE read = 0 AND first_seen <= ?3 AND (?1 IS NULL OR feed = ?1)
+                 AND (?2 IS NULL OR feed IN (SELECT id FROM feeds WHERE folder = ?2))",
+            params![feed, folder, until],
+        )
+    }
+
+    /// The article's link, to open it in the browser.
+    pub fn link(&self, article: i64) -> rusqlite::Result<Option<String>> {
+        self.db.query_row("SELECT link FROM articles WHERE id = ?1", [article], |row| row.get(0)).optional().map(Option::flatten)
     }
 
     #[cfg(test)]

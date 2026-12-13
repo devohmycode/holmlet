@@ -2687,5 +2687,15 @@
 "{n} · {f} von {t} fehlgeschlagen": "{n} · {t} 項中 {f} 項失敗",
 "{n} · {e}": "{n} · {e}",
  "RSS-Feeds": "RSS 訂閱",
- "Noch keine Artikel.": "目前沒有文章。"
+ "Noch keine Artikel.": "目前沒有文章。",
+ "Alle Feeds": "所有訂閱源",
+ "Mit Stern": "已加星號",
+ "Mit Stern markieren": "加星號",
+ "Stern entfernen": "取消星號",
+ "Als gelesen markieren": "標為已讀",
+ "Als ungelesen markieren": "標為未讀",
+ "Im Browser öffnen": "在瀏覽器中開啟",
+ "Alle als gelesen markieren": "全部標為已讀",
+ "{n} neue Artikel": "{n} 篇新文章",
+ "Nichts Ungelesenes.": "沒有未讀內容。"
 }

@@ -153,3 +153,49 @@ fn an_error_counts_a_failure_and_a_success_clears_it() {
     let t = store.timings().unwrap().pop().unwrap();
     assert_eq!((t.failures, t.tried_at, t.max_age), (0, Some(NOW + 120), Some(900)));
 }
+
+#[test]
+fn pages_of_articles_follow_each_other_without_repeat_and_filter() {
+    let mut store = Store::memory().unwrap();
+    let a = store.add_feed("https://a.example/feed", NOW).unwrap();
+    let b = store.add_feed("https://b.example/feed", NOW).unwrap();
+    store.save(a, &feed((0..30).map(|i| entry(&format!("a{i}"), "A", Some(NOW - i * 60))).collect()), NOW).unwrap();
+    // Two articles of b share a date, so the cursor's id breaks the tie.
+    store.save(b, &feed((0..10).map(|i| entry(&format!("b{i}"), "B", Some(NOW - (i / 2) * 90))).collect()), NOW).unwrap();
+
+    let mut seen = Vec::new();
+    let mut query = ArticleQuery { limit: 7, ..Default::default() };
+    loop {
+        let page = store.articles(&query).unwrap();
+        let Some(last) = page.last() else { break };
+        query.before = Some(Cursor { at: last.at, id: last.id });
+        seen.extend(page.into_iter().map(|r| (r.at, r.id)));
+    }
+    assert_eq!(seen.len(), 40);
+    let mut sorted = seen.clone();
+    sorted.sort_by(|x, y| y.cmp(x));
+    sorted.dedup();
+    assert_eq!(sorted, seen, "newest first, each once");
+
+    let only_b = store.articles(&ArticleQuery { feed: Some(b), limit: 100, ..Default::default() }).unwrap();
+    assert_eq!(only_b.len(), 10);
+    assert_eq!(only_b[0].preview, "B body");
+    let first = store.article(a, "a0").unwrap().unwrap();
+    store.mark(&[first], true).unwrap();
+    store.set_starred(first, true).unwrap();
+    assert_eq!(store.articles(&ArticleQuery { unread: true, limit: 100, ..Default::default() }).unwrap().len(), 39);
+    assert_eq!(store.articles(&ArticleQuery { starred: true, limit: 100, ..Default::default() }).unwrap()[0].id, first);
+}
+
+#[test]
+fn feeds_count_their_unread_and_mark_all_spares_what_came_later() {
+    let mut store = Store::memory().unwrap();
+    let a = store.add_feed("https://a.example/feed", NOW).unwrap();
+    store.save(a, &feed(vec![entry("1", "One", Some(NOW)), entry("2", "Two", Some(NOW))]), NOW).unwrap();
+    store.save(a, &feed(vec![entry("1", "One", Some(NOW)), entry("2", "Two", Some(NOW)), entry("3", "Three", Some(NOW))]), NOW + 60).unwrap();
+    assert_eq!(store.feeds().unwrap()[0].unread, 3);
+    assert_eq!(store.feeds().unwrap()[0].title.as_deref(), Some("Blog"));
+    assert_eq!(store.mark_all(Some(a), None, NOW).unwrap(), 2, "the article first seen after the page was shown stays unread");
+    assert_eq!(store.feeds().unwrap()[0].unread, 1);
+    assert_eq!(store.link(store.article(a, "3").unwrap().unwrap()).unwrap().as_deref(), Some("https://example.com/3"));
+}

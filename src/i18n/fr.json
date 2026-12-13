@@ -2688,5 +2688,15 @@
  "{n} · {f} von {t} fehlgeschlagen": "{n} · {f} sur {t} en échec",
  "{n} · {e}": "{n} · {e}",
  "RSS-Feeds": "Flux",
- "Noch keine Artikel.": "Aucun article pour le moment."
+ "Noch keine Artikel.": "Aucun article pour le moment.",
+ "Alle Feeds": "Tous les flux",
+ "Mit Stern": "Favoris",
+ "Mit Stern markieren": "Ajouter aux favoris",
+ "Stern entfernen": "Retirer des favoris",
+ "Als gelesen markieren": "Marquer comme lu",
+ "Als ungelesen markieren": "Marquer comme non lu",
+ "Im Browser öffnen": "Ouvrir dans le navigateur",
+ "Alle als gelesen markieren": "Tout marquer comme lu",
+ "{n} neue Artikel": "{n} nouveaux articles",
+ "Nichts Ungelesenes.": "Rien de non lu."
 }
