@@ -2698,5 +2698,9 @@
  "Im Browser öffnen": "Abrir en el navegador",
  "Alle als gelesen markieren": "Marcar todo como leído",
  "{n} neue Artikel": "{n} artículos nuevos",
- "Nichts Ungelesenes.": "Nada sin leer."
+ "Nichts Ungelesenes.": "Nada sin leer.",
+ "Zur Artikelliste": "Volver a los artículos",
+ "Externe Bilder blockiert": "Imágenes externas bloqueadas",
+ "Anhang": "Adjunto",
+ "Artikel konnte nicht geladen werden.": "No se pudo cargar el artículo."
 }

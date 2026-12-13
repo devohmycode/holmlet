@@ -2698,5 +2698,9 @@
  "Im Browser öffnen": "Apri nel browser",
  "Alle als gelesen markieren": "Segna tutti come letti",
  "{n} neue Artikel": "{n} nuovi articoli",
- "Nichts Ungelesenes.": "Niente da leggere."
+ "Nichts Ungelesenes.": "Niente da leggere.",
+ "Zur Artikelliste": "Torna agli articoli",
+ "Externe Bilder blockiert": "Immagini remote bloccate",
+ "Anhang": "Allegato",
+ "Artikel konnte nicht geladen werden.": "Impossibile caricare l’articolo."
 }

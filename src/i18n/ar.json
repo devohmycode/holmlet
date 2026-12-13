@@ -2698,5 +2698,9 @@
  "Im Browser öffnen": "فتح في المتصفح",
  "Alle als gelesen markieren": "تعليم الكل كمقروء",
  "{n} neue Artikel": "{n} مقالات جديدة",
- "Nichts Ungelesenes.": "لا شيء غير مقروء."
+ "Nichts Ungelesenes.": "لا شيء غير مقروء.",
+ "Zur Artikelliste": "العودة إلى قائمة المقالات",
+ "Externe Bilder blockiert": "الصور الخارجية محظورة",
+ "Anhang": "مرفق",
+ "Artikel konnte nicht geladen werden.": "تعذّر تحميل المقال."
 }

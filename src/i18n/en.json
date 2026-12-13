@@ -2698,5 +2698,9 @@
  "Im Browser öffnen": "Open in browser",
  "Alle als gelesen markieren": "Mark all as read",
  "{n} neue Artikel": "{n} new articles",
- "Nichts Ungelesenes.": "Nothing unread."
+ "Nichts Ungelesenes.": "Nothing unread.",
+ "Zur Artikelliste": "Back to articles",
+ "Externe Bilder blockiert": "Remote images blocked",
+ "Anhang": "Attachment",
+ "Artikel konnte nicht geladen werden.": "Could not load the article."
 }

@@ -2698,5 +2698,9 @@
  "Im Browser öffnen": "Ouvrir dans le navigateur",
  "Alle als gelesen markieren": "Tout marquer comme lu",
  "{n} neue Artikel": "{n} nouveaux articles",
- "Nichts Ungelesenes.": "Rien de non lu."
+ "Nichts Ungelesenes.": "Rien de non lu.",
+ "Zur Artikelliste": "Retour à la liste des articles",
+ "Externe Bilder blockiert": "Images distantes bloquées",
+ "Anhang": "Pièce jointe",
+ "Artikel konnte nicht geladen werden.": "Impossible de charger l’article."
 }

@@ -2698,5 +2698,9 @@
  "Im Browser öffnen": "ブラウザで開く",
  "Alle als gelesen markieren": "すべて既読にする",
  "{n} neue Artikel": "新しい記事 {n} 件",
- "Nichts Ungelesenes.": "未読はありません。"
+ "Nichts Ungelesenes.": "未読はありません。",
+ "Zur Artikelliste": "記事一覧に戻る",
+ "Externe Bilder blockiert": "外部画像をブロックしました",
+ "Anhang": "添付ファイル",
+ "Artikel konnte nicht geladen werden.": "記事を読み込めませんでした。"
 }

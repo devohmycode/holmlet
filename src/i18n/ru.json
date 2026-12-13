@@ -2698,5 +2698,9 @@
  "Im Browser öffnen": "Открыть в браузере",
  "Alle als gelesen markieren": "Отметить все как прочитанные",
  "{n} neue Artikel": "Новых статей: {n}",
- "Nichts Ungelesenes.": "Непрочитанного нет."
+ "Nichts Ungelesenes.": "Непрочитанного нет.",
+ "Zur Artikelliste": "К списку статей",
+ "Externe Bilder blockiert": "Внешние изображения заблокированы",
+ "Anhang": "Вложение",
+ "Artikel konnte nicht geladen werden.": "Не удалось загрузить статью."
 }

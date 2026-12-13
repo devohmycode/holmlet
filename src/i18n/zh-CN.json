@@ -2698,5 +2698,9 @@
  "Im Browser öffnen": "在浏览器中打开",
  "Alle als gelesen markieren": "全部标为已读",
  "{n} neue Artikel": "{n} 篇新文章",
- "Nichts Ungelesenes.": "没有未读内容。"
+ "Nichts Ungelesenes.": "没有未读内容。",
+ "Zur Artikelliste": "返回文章列表",
+ "Externe Bilder blockiert": "已屏蔽远程图片",
+ "Anhang": "附件",
+ "Artikel konnte nicht geladen werden.": "无法加载文章。"
 }

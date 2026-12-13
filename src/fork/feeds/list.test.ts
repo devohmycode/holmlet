@@ -41,6 +41,7 @@ test("keys", () => {
   assert.equal(keyMove("j"), "next");
   assert.equal(keyMove("ArrowUp"), "previous");
   assert.equal(keyMove("Enter"), "open");
+  assert.equal(keyMove("o"), "browser");
   assert.equal(keyMove("m"), "read");
   assert.equal(keyMove("s"), "star");
   assert.equal(keyMove("x"), null);
