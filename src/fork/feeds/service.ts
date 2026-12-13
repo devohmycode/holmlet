@@ -1,4 +1,12 @@
+// The feed reader's commands and event (Rust: src-tauri/src/fork/feeds). In the browser and the demo, two sample feeds answer from
+// memory, paged and filtered as the database does (`page`), so the list can be designed and tried without the app.
+
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { isNative } from "../../platform/native";
+import { page, type Article, type Query } from "./list";
+
+export type { Article, Cursor, Query } from "./list";
 
 export interface Feed {
   id: number;
@@ -7,48 +15,91 @@ export interface Feed {
   site?: string | null;
   icon?: string | null;
   folder?: number | null;
+  error?: string | null;
+  suspended?: boolean;
   unread: number;
 }
 
-export interface Article {
+export interface Folder {
   id: number;
-  feed: number;
-  title?: string | null;
-  author?: string | null;
-  published?: number | null;
-  updated?: number | null;
-  link?: string | null;
-  summary?: string | null;
-  content?: string | null;
-  attachments: { url: string; mime?: string | null; length?: number | null }[];
-  read: boolean;
-  starred: boolean;
+  name: string;
 }
+
+/** What a round of fetches left for one feed. */
+export interface Report {
+  feed: number;
+  added: number;
+  changed: number;
+  error?: string | null;
+}
+
+// ---------- Sample feeds (browser and demo) ----------
 
 const sampleFeeds: Feed[] = [
-  { id: 1, address: "https://orbit.example/feed", title: "Orbit", site: "https://orbit.example", unread: 1 },
-  { id: 2, address: "https://fieldnotes.example/rss", title: "Field Notes", site: "https://fieldnotes.example", unread: 1 },
+  { id: 1, address: "https://orbit.example/feed", title: "Orbit", site: "https://orbit.example", folder: 1, unread: 0 },
+  { id: 2, address: "https://fieldnotes.example/rss", title: "Field Notes", site: "https://fieldnotes.example", folder: null, unread: 0 },
 ];
+const sampleFolders: Folder[] = [{ id: 1, name: "Science" }];
+const subjects: [string, string][] = [
+  ["A night at the observatory", "The team opens the dome at dusk for a first look at Saturn’s rings."],
+  ["Mapping the dawn chorus", "A walk through the woods with a microphone reveals how birds share the airwaves."],
+  ["Photographing the Moon", "A tripod, a short exposure and a clear view of the horizon are enough to get started."],
+  ["Where the river bends", "A new footpath follows the old railway line through the valley."],
+  ["Comets on the way", "Two comets cross the evening sky this month, one of them bright enough to see without a telescope."],
+];
+let samples: Article[] | null = null;
 
 function sampleArticles(): Article[] {
+  if (samples) return samples;
   const now = Math.floor(Date.now() / 1000);
-  return [
-    { id: 4, feed: 1, published: now - 900, read: false, starred: false, attachments: [],
-      title: "A night at the observatory", summary: "The team opens the dome at dusk for a first look at Saturn’s rings." },
-    { id: 3, feed: 2, published: now - 7200, read: false, starred: false, attachments: [],
-      title: "Mapping the dawn chorus", summary: "A walk through the woods with a microphone reveals how birds share the airwaves." },
-    { id: 2, feed: 1, published: now - 86400, read: true, starred: false, attachments: [],
-      title: "Photographing the Moon", summary: "A tripod, a short exposure and a clear view of the horizon are enough to get started." },
-    { id: 1, feed: 2, published: now - 172800, read: true, starred: false, attachments: [],
-      title: "Where the river bends", summary: "A new footpath follows the old railway line through the valley." },
-  ];
+  samples = Array.from({ length: 240 }, (_, i) => {
+    const [title, preview] = subjects[i % subjects.length];
+    return { id: 240 - i, feed: (i % 2) + 1, at: now - i * 2700, title: i < subjects.length ? title : `${title} (${Math.floor(i / subjects.length) + 1})`,
+      link: null, preview, read: i > 3, starred: i === 2 };
+  });
+  return samples;
 }
 
+const sampleFolder = (feed: number) => sampleFeeds.find((f) => f.id === feed)?.folder;
+const wait = () => new Promise((r) => setTimeout(r, 120));
+
 export const feeds = {
-  async list(): Promise<Feed[]> {
-    return isNative ? [] : sampleFeeds;
+  async list(): Promise<{ feeds: Feed[]; folders: Folder[] }> {
+    if (isNative) return invoke("holmlet_feeds_list");
+    const all = sampleArticles();
+    return { feeds: sampleFeeds.map((f) => ({ ...f, unread: all.filter((a) => a.feed === f.id && !a.read).length })), folders: sampleFolders };
   },
-  async articles(): Promise<Article[]> {
-    return isNative ? [] : sampleArticles();
+  async articles(query: Query): Promise<Article[]> {
+    if (isNative) return invoke("holmlet_feeds_articles", { query });
+    await wait();
+    return page(sampleArticles(), query, sampleFolder).map((a) => ({ ...a }));
+  },
+  async mark(articles: number[], read: boolean): Promise<void> {
+    if (isNative) return invoke("holmlet_feeds_mark", { articles, read });
+    for (const a of sampleArticles()) if (articles.includes(a.id)) a.read = read;
+  },
+  async star(article: number, starred: boolean): Promise<void> {
+    if (isNative) return invoke("holmlet_feeds_star", { article, starred });
+    for (const a of sampleArticles()) if (a.id === article) a.starred = starred;
+  },
+  /** Marks read what the list showed: the feed's, the folder's or every article that arrived by `until` (seconds). */
+  async markAll(scope: { feed?: number | null; folder?: number | null }, until: number): Promise<void> {
+    if (isNative) return invoke("holmlet_feeds_mark_all", { feed: scope.feed ?? null, folder: scope.folder ?? null, until });
+    for (const a of page(sampleArticles(), { ...scope, limit: 500 }, sampleFolder)) if (a.at <= until) a.read = true;
+  },
+  /** Opens the article's page in the browser, and marks it read. */
+  async open(article: number): Promise<void> {
+    if (isNative) return invoke("holmlet_feeds_open", { article });
+    for (const a of sampleArticles()) if (a.id === article) a.read = true;
+  },
+  /** Fetches one feed, or all of them, now. */
+  async refresh(feed?: number): Promise<void> {
+    if (isNative) return invoke("holmlet_feeds_refresh", { feed: feed ?? null });
+  },
+  /** Calls `f` after each round of fetches; gives the function that stops listening. */
+  onUpdated(f: (reports: Report[]) => void): () => void {
+    if (!isNative) return () => {};
+    const off = listen<Report[]>("feeds://updated", (e) => f(e.payload));
+    return () => void off.then((stop) => stop());
   },
 };

@@ -2688,5 +2688,15 @@
  "{n} · {f} von {t} fehlgeschlagen": "{n} · {f} of {t} failed",
  "{n} · {e}": "{n} · {e}",
  "RSS-Feeds": "Feeds",
- "Noch keine Artikel.": "No articles yet."
+ "Noch keine Artikel.": "No articles yet.",
+ "Alle Feeds": "All feeds",
+ "Mit Stern": "Starred",
+ "Mit Stern markieren": "Star",
+ "Stern entfernen": "Unstar",
+ "Als gelesen markieren": "Mark as read",
+ "Als ungelesen markieren": "Mark as unread",
+ "Im Browser öffnen": "Open in browser",
+ "Alle als gelesen markieren": "Mark all as read",
+ "{n} neue Artikel": "{n} new articles",
+ "Nichts Ungelesenes.": "Nothing unread."
 }

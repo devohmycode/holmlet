@@ -2688,5 +2688,15 @@
  "{n} · {f} von {t} fehlgeschlagen": "{n} · {f} de {t} fallaron",
  "{n} · {e}": "{n} · {e}",
  "RSS-Feeds": "Fuentes RSS",
- "Noch keine Artikel.": "Todavía no hay artículos."
+ "Noch keine Artikel.": "Todavía no hay artículos.",
+ "Alle Feeds": "Todos los feeds",
+ "Mit Stern": "Destacados",
+ "Mit Stern markieren": "Destacar",
+ "Stern entfernen": "Quitar destacado",
+ "Als gelesen markieren": "Marcar como leído",
+ "Als ungelesen markieren": "Marcar como no leído",
+ "Im Browser öffnen": "Abrir en el navegador",
+ "Alle als gelesen markieren": "Marcar todo como leído",
+ "{n} neue Artikel": "{n} artículos nuevos",
+ "Nichts Ungelesenes.": "Nada sin leer."
 }

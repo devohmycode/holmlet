@@ -2688,5 +2688,15 @@
  "{n} · {f} von {t} fehlgeschlagen": "{n} · {t} में से {f} विफल",
  "{n} · {e}": "{n} · {e}",
  "RSS-Feeds": "RSS फ़ीड",
- "Noch keine Artikel.": "अभी कोई लेख नहीं है।"
+ "Noch keine Artikel.": "अभी कोई लेख नहीं है।",
+ "Alle Feeds": "सभी फ़ीड",
+ "Mit Stern": "तारांकित",
+ "Mit Stern markieren": "तारांकित करें",
+ "Stern entfernen": "तारा हटाएँ",
+ "Als gelesen markieren": "पढ़ा हुआ चिह्नित करें",
+ "Als ungelesen markieren": "अपठित चिह्नित करें",
+ "Im Browser öffnen": "ब्राउज़र में खोलें",
+ "Alle als gelesen markieren": "सभी को पढ़ा हुआ चिह्नित करें",
+ "{n} neue Artikel": "{n} नए लेख",
+ "Nichts Ungelesenes.": "कुछ भी अपठित नहीं।"
 }

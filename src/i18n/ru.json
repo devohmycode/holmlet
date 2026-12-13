@@ -2688,5 +2688,15 @@
  "{n} · {f} von {t} fehlgeschlagen": "{n} · не удалось {f} из {t}",
  "{n} · {e}": "{n} · {e}",
  "RSS-Feeds": "RSS-ленты",
- "Noch keine Artikel.": "Статей пока нет."
+ "Noch keine Artikel.": "Статей пока нет.",
+ "Alle Feeds": "Все ленты",
+ "Mit Stern": "Избранные",
+ "Mit Stern markieren": "Добавить в избранное",
+ "Stern entfernen": "Убрать из избранного",
+ "Als gelesen markieren": "Отметить как прочитанное",
+ "Als ungelesen markieren": "Отметить как непрочитанное",
+ "Im Browser öffnen": "Открыть в браузере",
+ "Alle als gelesen markieren": "Отметить все как прочитанные",
+ "{n} neue Artikel": "Новых статей: {n}",
+ "Nichts Ungelesenes.": "Непрочитанного нет."
 }

@@ -2688,5 +2688,15 @@
  "{n} · {f} von {t} fehlgeschlagen": "{n} · {t} 件中 {f} 件失敗",
  "{n} · {e}": "{n} · {e}",
  "RSS-Feeds": "RSSフィード",
- "Noch keine Artikel.": "記事はまだありません。"
+ "Noch keine Artikel.": "記事はまだありません。",
+ "Alle Feeds": "すべてのフィード",
+ "Mit Stern": "スター付き",
+ "Mit Stern markieren": "スターを付ける",
+ "Stern entfernen": "スターを外す",
+ "Als gelesen markieren": "既読にする",
+ "Als ungelesen markieren": "未読にする",
+ "Im Browser öffnen": "ブラウザで開く",
+ "Alle als gelesen markieren": "すべて既読にする",
+ "{n} neue Artikel": "新しい記事 {n} 件",
+ "Nichts Ungelesenes.": "未読はありません。"
 }
