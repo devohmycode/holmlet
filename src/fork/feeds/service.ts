@@ -27,12 +27,35 @@ export interface Feed {
   error?: string | null;
   suspended?: boolean;
   unread: number;
+  /** The user's name for it, when renamed (`title` is then that name). */
+  name?: string | null;
+  /** Minutes between fetches chosen for it; none takes the default. */
+  interval?: number | null;
+  /** Its remote images are shown without asking. */
+  images?: boolean;
+  /** The last fetch that read it, seconds since 1970. */
+  fetchedAt?: number | null;
 }
 
 export interface Folder {
   id: number;
   name: string;
 }
+
+/** A feed found at an address. */
+export interface Candidate {
+  url: string;
+  title?: string | null;
+  format: "rss" | "atom" | "json";
+}
+
+/** One change to a feed's settings; `resume` puts a feed gone for good back on the schedule. */
+export type Edit =
+  | { kind: "name"; value: string | null }
+  | { kind: "folder"; value: number | null }
+  | { kind: "interval"; value: number | null }
+  | { kind: "images"; value: boolean }
+  | { kind: "resume" };
 
 /** What a round of fetches left for one feed. */
 export interface Report {
@@ -45,8 +68,8 @@ export interface Report {
 // ---------- Sample feeds (browser and demo) ----------
 
 const sampleFeeds: Feed[] = [
-  { id: 1, address: "https://orbit.example/feed", title: "Orbit", site: "https://orbit.example", folder: 1, unread: 0 },
-  { id: 2, address: "https://fieldnotes.example/rss", title: "Field Notes", site: "https://fieldnotes.example", folder: null, unread: 0 },
+  { id: 1, address: "https://orbit.example/feed", title: "Orbit", site: "https://orbit.example", folder: 1, unread: 0, fetchedAt: Math.floor(Date.now() / 1000) - 600 },
+  { id: 2, address: "https://fieldnotes.example/rss", title: "Field Notes", site: "https://fieldnotes.example", folder: null, unread: 0, interval: 60, fetchedAt: Math.floor(Date.now() / 1000) - 5400 },
 ];
 const sampleFolders: Folder[] = [{ id: 1, name: "Science" }];
 const subjects: [string, string][] = [
@@ -134,5 +157,64 @@ export const feeds = {
     if (!isNative) return () => {};
     const off = listen<Report[]>("feeds://updated", (e) => f(e.payload));
     return () => void off.then((stop) => stop());
+  },
+
+  // ---------- Subscriptions (Settings > Feeds) ----------
+
+  /** The feeds at an address. Errors: bad-address, offline, not-found, too-large, failed. */
+  async discover(address: string): Promise<Candidate[]> {
+    if (isNative) return invoke("holmlet_feeds_discover", { address });
+    await wait();
+    const host = address.replace(/^https?:\/\//, "").split("/")[0] || "example.com";
+    return [{ url: `https://${host}/feed`, title: host, format: "rss" }, { url: `https://${host}/atom.xml`, title: `${host} (Atom)`, format: "atom" }];
+  },
+  /** Subscribes to a feed and fetches it at once; its id. */
+  async subscribe(address: string, folder: number | null): Promise<number> {
+    if (isNative) return invoke("holmlet_feeds_subscribe", { address, folder });
+    const known = sampleFeeds.find((f) => f.address === address);
+    if (known) return known.id;
+    const id = Math.max(0, ...sampleFeeds.map((f) => f.id)) + 1;
+    sampleFeeds.push({ id, address, title: address.replace(/^https?:\/\//, "").split("/")[0], folder, unread: 0 });
+    return id;
+  },
+  async edit(feed: number, edit: Edit): Promise<void> {
+    if (isNative) return invoke("holmlet_feeds_edit", { feed, edit });
+    const f = sampleFeeds.find((x) => x.id === feed);
+    if (!f) return;
+    if (edit.kind === "name") [f.name, f.title] = [edit.value?.trim() || null, edit.value?.trim() || f.address];
+    else if (edit.kind === "folder") f.folder = edit.value;
+    else if (edit.kind === "interval") f.interval = edit.value;
+    else if (edit.kind === "images") f.images = edit.value;
+    else [f.suspended, f.error] = [false, null];
+  },
+  /** Unsubscribes: the feed goes with its articles. */
+  async remove(feed: number): Promise<void> {
+    if (isNative) return invoke("holmlet_feeds_remove", { feed });
+    sampleFeeds.splice(sampleFeeds.findIndex((f) => f.id === feed), 1);
+  },
+  async addFolder(name: string): Promise<number> {
+    if (isNative) return invoke("holmlet_feeds_folder_add", { name });
+    const id = Math.max(0, ...sampleFolders.map((d) => d.id)) + 1;
+    sampleFolders.push({ id, name: name.trim() });
+    return id;
+  },
+  async renameFolder(folder: number, name: string): Promise<void> {
+    if (isNative) return invoke("holmlet_feeds_folder_rename", { folder, name });
+    const d = sampleFolders.find((x) => x.id === folder);
+    if (d) d.name = name.trim();
+  },
+  /** Removes a folder; its feeds stay, out of any folder. */
+  async removeFolder(folder: number): Promise<void> {
+    if (isNative) return invoke("holmlet_feeds_folder_remove", { folder });
+    sampleFolders.splice(sampleFolders.findIndex((d) => d.id === folder), 1);
+    for (const f of sampleFeeds) if (f.folder === folder) f.folder = null;
+  },
+  /** Asks for an OPML file and subscribes to the feeds it lists; how many were added, null when cancelled. Errors: unreadable, too-big, empty. */
+  async importOpml(): Promise<number | null> {
+    return isNative ? invoke("holmlet_feeds_import") : null;
+  },
+  /** Writes every subscription to an OPML file in Documents\Holmlet; its path. */
+  async exportOpml(): Promise<string> {
+    return isNative ? invoke("holmlet_feeds_export") : "Documents/Holmlet/Feeds.opml";
   },
 };

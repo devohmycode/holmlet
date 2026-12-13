@@ -105,6 +105,14 @@ pub struct FeedRow {
     pub error: Option<String>,
     pub suspended: bool,
     pub unread: i64,
+    /// The user's name for it, when renamed.
+    pub name: Option<String>,
+    /// Minutes between fetches chosen for it; None takes the default.
+    pub interval: Option<i64>,
+    /// Its remote images are shown without asking.
+    pub images: bool,
+    /// The last fetch that read it, seconds since 1970.
+    pub fetched_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -146,6 +154,17 @@ pub struct ArticleRow {
     pub preview: String,
     pub read: bool,
     pub starred: bool,
+}
+
+/// One change to a feed's settings.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(tag = "kind", content = "value", rename_all = "camelCase")]
+pub enum Edit {
+    Name(Option<String>),
+    Folder(Option<i64>),
+    Interval(Option<i64>),
+    Images(bool),
+    Resume,
 }
 
 /// What a fetch left for one feed, as the page is told.
@@ -368,7 +387,7 @@ impl Store {
     pub fn feeds(&self) -> rusqlite::Result<Vec<FeedRow>> {
         let mut rows = self.db.prepare_cached(
             "SELECT f.id, f.address, coalesce(f.name, f.title), f.site, f.icon, f.folder, f.error, f.suspended,
-                 (SELECT count(*) FROM articles a WHERE a.feed = f.id AND a.read = 0)
+                 (SELECT count(*) FROM articles a WHERE a.feed = f.id AND a.read = 0), f.name, f.interval, f.images, f.fetched_at
              FROM feeds f LEFT JOIN folders d ON d.id = f.folder
              ORDER BY d.position, d.name, f.position, coalesce(f.name, f.title, f.address) COLLATE NOCASE",
         )?;
@@ -384,6 +403,10 @@ impl Store {
                     error: r.get(6)?,
                     suspended: r.get(7)?,
                     unread: r.get(8)?,
+                    name: r.get(9)?,
+                    interval: r.get(10)?,
+                    images: r.get(11)?,
+                    fetched_at: r.get(12)?,
                 })
             })?
             .collect();
@@ -453,6 +476,41 @@ impl Store {
     /// The article's link, to open it in the browser.
     pub fn link(&self, article: i64) -> rusqlite::Result<Option<String>> {
         self.db.query_row("SELECT link FROM articles WHERE id = ?1", [article], |row| row.get(0)).optional().map(Option::flatten)
+    }
+
+    /// Changes one setting of a feed. A name or an interval set to None goes back to the feed's own title, or the default.
+    pub fn edit_feed(&self, feed: i64, edit: &Edit) -> rusqlite::Result<()> {
+        match edit {
+            Edit::Name(name) => {
+                let name = name.as_deref().map(str::trim).filter(|n| !n.is_empty());
+                self.db.execute("UPDATE feeds SET name = ?2 WHERE id = ?1", params![feed, name])
+            }
+            Edit::Folder(folder) => self.db.execute("UPDATE feeds SET folder = ?2 WHERE id = ?1", params![feed, folder]),
+            Edit::Interval(minutes) => self.db.execute("UPDATE feeds SET interval = ?2 WHERE id = ?1", params![feed, minutes]),
+            Edit::Images(images) => self.db.execute("UPDATE feeds SET images = ?2 WHERE id = ?1", params![feed, images]),
+            // Back on the schedule: due at once, its failures forgotten.
+            Edit::Resume => self.db.execute("UPDATE feeds SET suspended = 0, failures = 0, tried_at = NULL WHERE id = ?1", [feed]),
+        }
+        .map(|_| ())
+    }
+
+    /// Adds a folder at the end, or gives the one already named so.
+    pub fn add_folder(&self, name: &str) -> rusqlite::Result<i64> {
+        let name = name.trim();
+        if let Some(id) = self.db.query_row("SELECT id FROM folders WHERE name = ?1", [name], |r| r.get(0)).optional()? {
+            return Ok(id);
+        }
+        self.db.execute("INSERT INTO folders (name, position) VALUES (?1, (SELECT coalesce(max(position), 0) + 1 FROM folders))", [name])?;
+        Ok(self.db.last_insert_rowid())
+    }
+
+    pub fn rename_folder(&self, folder: i64, name: &str) -> rusqlite::Result<()> {
+        self.db.execute("UPDATE folders SET name = ?2 WHERE id = ?1", params![folder, name.trim()]).map(|_| ())
+    }
+
+    /// Removes a folder; its feeds stay, out of any folder.
+    pub fn remove_folder(&self, folder: i64) -> rusqlite::Result<()> {
+        self.db.execute("DELETE FROM folders WHERE id = ?1", [folder]).map(|_| ())
     }
 
     #[cfg(test)]
