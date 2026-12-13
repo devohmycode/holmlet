@@ -2719,5 +2719,8 @@
  "Zur Artikelliste": "Torna agli articoli",
  "Externe Bilder blockiert": "Immagini remote bloccate",
  "Anhang": "Allegato",
- "Artikel konnte nicht geladen werden.": "Impossibile caricare l’articolo."
+ "Artikel konnte nicht geladen werden.": "Impossibile caricare l’articolo.",
+ "Die Website bremst gerade die Abrufe. Später erneut versuchen.": "Il sito sta rallentando le richieste. Riprova più tardi.",
+ "Die Website verweigert den Zugriff.": "Il sito nega l'accesso.",
+ "Der Feed ist zu groß.": "Il feed è troppo grande."
 }
