@@ -10,6 +10,7 @@ pub mod store;
 pub mod worker;
 pub mod discover;
 pub mod clean;
+pub mod opml;
 
 #[cfg(test)]
 mod test_server;

@@ -369,3 +369,42 @@ pub(super) fn plain_text(html: &str) -> String {
 
 #[cfg(test)]
 mod tests;
+
+impl Store {
+    /// Import once per address, without moving or renaming subscriptions already in the database.
+    pub fn import_opml(&mut self, feeds: &[super::opml::Outline], now: i64) -> rusqlite::Result<usize> {
+        let tx = self.db.transaction()?;
+        let mut added = 0;
+        for feed in feeds {
+            let Some(id) = tx.query_row(
+                "INSERT INTO feeds (address, name, added_at) VALUES (?1, ?2, ?3) ON CONFLICT(address) DO NOTHING RETURNING id",
+                params![feed.address, feed.title, now],
+                |row| row.get::<_, i64>(0),
+            ).optional()? else { continue };
+            if let Some(name) = &feed.folder {
+                let folder = Self::find_or_add_folder(&tx, name)?;
+                tx.execute("UPDATE feeds SET folder = ?1 WHERE id = ?2", params![folder, id])?;
+            }
+            added += 1;
+        }
+        tx.commit()?;
+        Ok(added)
+    }
+
+    fn find_or_add_folder(db: &Connection, name: &str) -> rusqlite::Result<i64> {
+        if let Some(id) = db.query_row("SELECT id FROM folders WHERE name = ?1 ORDER BY id LIMIT 1", [name], |row| row.get(0)).optional()? {
+            return Ok(id);
+        }
+        db.execute("INSERT INTO folders (name) VALUES (?1)", [name])?;
+        Ok(db.last_insert_rowid())
+    }
+
+    pub fn export_opml(&self) -> rusqlite::Result<Vec<super::opml::Outline>> {
+        let mut stmt = self.db.prepare(
+            "SELECT f.address, coalesce(f.name, f.title), d.name FROM feeds f LEFT JOIN folders d ON d.id = f.folder
+             ORDER BY d.position, d.id, f.position, f.id",
+        )?;
+        let rows = stmt.query_map([], |row| Ok(super::opml::Outline { address: row.get(0)?, title: row.get(1)?, folder: row.get(2)? }))?;
+        rows.collect()
+    }
+}
