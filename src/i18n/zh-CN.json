@@ -2698,5 +2698,22 @@
  "Im Browser öffnen": "在浏览器中打开",
  "Alle als gelesen markieren": "全部标为已读",
  "{n} neue Artikel": "{n} 篇新文章",
- "Nichts Ungelesenes.": "没有未读内容。"
+ "Nichts Ungelesenes.": "没有未读内容。",
+ "Abonnements": "订阅",
+ "Adresse einer Website oder eines Feeds": "网站或订阅源的地址",
+ "Kein Feed unter dieser Adresse.": "此地址没有订阅源。",
+ "Mehrere Feeds gefunden. Welcher?": "找到多个订阅源。要哪一个？",
+ "Ohne Ordner": "无文件夹",
+ "Abbestellen": "取消订阅",
+ "Noch keine Feeds.": "还没有订阅源。",
+ "Alle {n} Min.": "每 {n} 分钟",
+ "Alle {n} Std.": "每 {n} 小时",
+ "Abruf": "获取频率",
+ "Bilder von außen zeigen": "显示远程图片",
+ "Zuletzt abgerufen: {t}": "上次获取：{t}",
+ "Noch nicht abgerufen": "尚未获取",
+ "Gibt es nicht mehr": "已不存在",
+ "{n} Feeds hinzugefügt.": "已添加 {n} 个订阅源。",
+ "Abonnements als OPML": "以 OPML 保存的订阅",
+ "Keine neuen Feeds in der Datei.": "文件中没有新的订阅源。"
 }

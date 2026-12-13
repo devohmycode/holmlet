@@ -2698,5 +2698,22 @@
  "Im Browser öffnen": "Ouvrir dans le navigateur",
  "Alle als gelesen markieren": "Tout marquer comme lu",
  "{n} neue Artikel": "{n} nouveaux articles",
- "Nichts Ungelesenes.": "Rien de non lu."
+ "Nichts Ungelesenes.": "Rien de non lu.",
+ "Abonnements": "Abonnements",
+ "Adresse einer Website oder eines Feeds": "Adresse d'un site ou d'un flux",
+ "Kein Feed unter dieser Adresse.": "Aucun flux à cette adresse.",
+ "Mehrere Feeds gefunden. Welcher?": "Plusieurs flux trouvés. Lequel ?",
+ "Ohne Ordner": "Sans dossier",
+ "Abbestellen": "Se désabonner",
+ "Noch keine Feeds.": "Aucun flux pour le moment.",
+ "Alle {n} Min.": "Toutes les {n} min",
+ "Alle {n} Std.": "Toutes les {n} h",
+ "Abruf": "Relève",
+ "Bilder von außen zeigen": "Afficher les images distantes",
+ "Zuletzt abgerufen: {t}": "Dernière relève : {t}",
+ "Noch nicht abgerufen": "Pas encore relevé",
+ "Gibt es nicht mehr": "N'existe plus",
+ "{n} Feeds hinzugefügt.": "{n} flux ajoutés.",
+ "Abonnements als OPML": "Abonnements en OPML",
+ "Keine neuen Feeds in der Datei.": "Aucun nouveau flux dans le fichier."
 }

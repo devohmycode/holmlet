@@ -122,6 +122,8 @@ import { TranslateSettings } from "../translate/TranslateSettings";
 import { NotesSettings } from "../notes/NotesSettings";
 import { ResourcesSettings } from "../../fork/resources/ResourcesSettings";
 import { ScreensSettings } from "../../fork/screens/ScreensSettings";
+import { FeedsSettings } from "../../fork/feeds/FeedsSettings";
+import { Broadcast } from "../../ui/iconset";
 import { TaskbarApps, TaskbarGeneral, TaskbarItems, TaskbarLook, useTaskbarShown } from "../taskbar/TaskbarSettings";
 import { WidgetsPage } from "../taskbar/WidgetsPage";
 import { PomeloMain, PomeloSchemaPage } from "../pomelo/PomeloSettings";
@@ -142,6 +144,7 @@ type PageId =
   | "plugins"
   | "resources"
   | "screens"
+  | "feeds"
   | "taskbar"
   | "taskbar-items"
   | "taskbar-widgets"
@@ -168,6 +171,7 @@ const allPages: NavPage[] = [
   { id: "plugins", label: "Plugins", icon: PuzzlePiece, hue: "green" },
   { id: "resources", label: "Ressourcen", icon: Gauge, hue: "teal" },
   { id: "screens", label: "Bildschirme", icon: Monitor, hue: "indigo" },
+  { id: "feeds", label: "RSS-Feeds", icon: Broadcast, hue: "orange" },
   { id: "taskbar", label: "Allgemein", icon: SlidersHorizontal, hue: "slate" },
   { id: "taskbar-items", label: "Elemente", icon: Columns, hue: "blue" },
   { id: "taskbar-widgets", label: "Widgets", icon: SquaresFour, hue: "teal" },
@@ -262,6 +266,7 @@ const sectionPage: Record<string, PageId> = {
   plugins: "plugins",
   resources: "resources",
   screens: "screens",
+  feeds: "feeds",
   taskbar: "taskbar",
   "taskbar-items": "taskbar-items",
   "taskbar-widgets": "taskbar-widgets",
@@ -813,6 +818,7 @@ function PageContent({ page }: { page: PageId }) {
       {page === "plugins" && <PluginSettings />}
       {page === "resources" && <ResourcesSettings />}
       {page === "screens" && <ScreensSettings />}
+      {page === "feeds" && <FeedsSettings />}
       {page === "ai" && (
         <>
           <Ask />

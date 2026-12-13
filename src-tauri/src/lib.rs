@@ -428,6 +428,15 @@ pub fn run() {
         .invoke_handler({
             let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
             fork::feeds::worker::holmlet_feeds_refresh,
+            fork::feeds::commands::holmlet_feeds_discover,
+            fork::feeds::commands::holmlet_feeds_subscribe,
+            fork::feeds::commands::holmlet_feeds_edit,
+            fork::feeds::commands::holmlet_feeds_remove,
+            fork::feeds::commands::holmlet_feeds_folder_add,
+            fork::feeds::commands::holmlet_feeds_folder_rename,
+            fork::feeds::commands::holmlet_feeds_folder_remove,
+            fork::feeds::commands::holmlet_feeds_import,
+            fork::feeds::commands::holmlet_feeds_export,
             fork::feeds::commands::holmlet_feeds_list,
             fork::feeds::commands::holmlet_feeds_articles,
             fork::feeds::commands::holmlet_feeds_mark,
