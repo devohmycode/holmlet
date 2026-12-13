@@ -18,7 +18,7 @@ pub const MAX_BYTES: usize = 5 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(20);
 const MAX_HOPS: usize = 5;
 const AGENT: &str = concat!("Holmlet/", env!("CARGO_PKG_VERSION"));
-const ACCEPT: &str = "application/rss+xml, application/atom+xml, application/feed+json, application/json;q=0.9, \
+pub(super) const ACCEPT: &str = "application/rss+xml, application/atom+xml, application/feed+json, application/json;q=0.9, \
                       application/xml;q=0.9, text/xml;q=0.9, */*;q=0.5";
 
 /// The client feeds are fetched with: redirects are followed by `fetch` itself.
@@ -95,14 +95,13 @@ pub struct Attachment {
     pub length: Option<u64>,
 }
 
-/// Fetches the feed at `address`, sending `known` so an unchanged feed is not sent again. Errors: `bad-address`, `redirects` (more than
-/// five), `not-found`, `denied`, `busy` (429 or 503), `too-large`, `not-a-feed`, `offline`, `failed`.
-pub async fn fetch(client: &reqwest::Client, address: &str, known: &Validators) -> Result<Fetch, String> {
+/// The same redirect rules for a site and its feeds.
+pub(super) async fn request(client: &reqwest::Client, address: &str, known: &Validators, accept: &str) -> Result<(reqwest::Response, Url, Option<String>), String> {
     let mut url = web_url(address).ok_or("bad-address")?;
     let mut permanent = true;
     let mut hops = 0;
     let reply = loop {
-        let mut request = client.get(url.clone()).header(header::ACCEPT, ACCEPT);
+        let mut request = client.get(url.clone()).header(header::ACCEPT, accept);
         if let Some(etag) = &known.etag {
             request = request.header(header::IF_NONE_MATCH, etag);
         }
@@ -123,6 +122,13 @@ pub async fn fetch(client: &reqwest::Client, address: &str, known: &Validators) 
         permanent &= matches!(status, StatusCode::MOVED_PERMANENTLY | StatusCode::PERMANENT_REDIRECT);
     };
     let moved_to = (hops > 0 && permanent).then(|| url.to_string());
+    Ok((reply, url, moved_to))
+}
+
+/// Fetches the feed at `address`, sending `known` so an unchanged feed is not sent again. Errors: `bad-address`, `redirects` (more than
+/// five), `not-found`, `denied`, `busy` (429 or 503), `too-large`, `not-a-feed`, `offline`, `failed`.
+pub async fn fetch(client: &reqwest::Client, address: &str, known: &Validators) -> Result<Fetch, String> {
+    let (reply, url, moved_to) = request(client, address, known, ACCEPT).await?;
     let headers = reply.headers().clone();
     let validators = Validators {
         etag: text(&headers, header::ETAG).or_else(|| known.etag.clone()),
@@ -147,16 +153,20 @@ pub async fn fetch(client: &reqwest::Client, address: &str, known: &Validators) 
 
 /// Reads a feed's text, with `base` the address it came from (relative links are made absolute against it).
 pub fn parse(body: &[u8], base: &str) -> Result<Feed, String> {
+    let feed = parse_source(body, base)?;
+    let site = page_link(&feed.links);
+    let icon = feed.icon.as_ref().or(feed.logo.as_ref()).map(|i| i.uri.clone());
+    let entries = feed.entries.into_iter().map(entry).collect();
+    Ok(Feed { title: feed.title.map(|t| t.content.trim().to_string()), site, icon, ttl: feed.ttl, entries })
+}
+
+pub(super) fn parse_source(body: &[u8], base: &str) -> Result<feed_rs::model::Feed, String> {
     let parser = feed_rs::parser::Builder::new()
         .base_uri(Some(base))
         // Called only for an article without an identifier of its own: left empty here, given one below.
         .id_generator(|_, _, _| String::new())
         .build();
-    let feed = parser.parse(body).map_err(|_| "not-a-feed".to_string())?;
-    let site = page_link(&feed.links);
-    let icon = feed.icon.as_ref().or(feed.logo.as_ref()).map(|i| i.uri.clone());
-    let entries = feed.entries.into_iter().map(entry).collect();
-    Ok(Feed { title: feed.title.map(|t| t.content.trim().to_string()), site, icon, ttl: feed.ttl, entries })
+    parser.parse(body).map_err(|_| "not-a-feed".to_string())
 }
 
 fn entry(e: feed_rs::model::Entry) -> Entry {
@@ -211,7 +221,7 @@ fn is_attachment(link: &feed_rs::model::Link) -> bool {
     }
 }
 
-fn web_url(address: &str) -> Option<Url> {
+pub(super) fn web_url(address: &str) -> Option<Url> {
     Url::parse(address.trim()).ok().filter(|u| matches!(u.scheme(), "http" | "https"))
 }
 
@@ -224,7 +234,7 @@ fn max_age(cache_control: &str) -> Option<u64> {
 }
 
 /// The body, at most `max` bytes. Content-Length is missing on chunked replies, so the bytes are counted as they arrive.
-async fn read_capped(mut reply: reqwest::Response, max: usize) -> Result<Vec<u8>, String> {
+pub(super) async fn read_capped(mut reply: reqwest::Response, max: usize) -> Result<Vec<u8>, String> {
     if reply.content_length().is_some_and(|n| n as usize > max) {
         return Err("too-large".into());
     }
@@ -240,7 +250,7 @@ async fn read_capped(mut reply: reqwest::Response, max: usize) -> Result<Vec<u8>
 
 /// The body in UTF-8 when only the Content-Type names its charset. An XML declaration that names one, and a byte order mark, are
 /// left to the parser, which reads them.
-fn to_utf8(body: Vec<u8>, content_type: Option<&str>) -> Vec<u8> {
+pub(super) fn to_utf8(body: Vec<u8>, content_type: Option<&str>) -> Vec<u8> {
     let Some(label) = content_type.and_then(charset) else { return body };
     let Some(encoding) = encoding_rs::Encoding::for_label(label.as_bytes()) else { return body };
     if encoding == encoding_rs::UTF_8 || declares_encoding(&body) || encoding_rs::Encoding::for_bom(&body).is_some() {

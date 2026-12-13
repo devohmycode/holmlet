@@ -8,6 +8,7 @@ pub mod fetch;
 pub mod schedule;
 pub mod store;
 pub mod worker;
+pub mod discover;
 
 #[cfg(test)]
 mod test_server;
