@@ -226,6 +226,13 @@ criterion = { version = "0.8", default-features = false, features = ["cargo_benc
 name = "hot"
 harness = false
 
+# Holmlet's own crates, in a table of their own (cfg(all()) holds on every platform) so a merge from crest touches none of its lines.
+# The feed reader (src/fork/feeds): feeds in every format, the articles' local database with its full-text index, their cleaned HTML.
+[target.'cfg(all())'.dependencies]
+feed-rs = "2.4"
+rusqlite = { version = "0.44", features = ["bundled"] }
+ammonia = "4.2"
+
 [profile.release]
 codegen-units = 1
 lto = true

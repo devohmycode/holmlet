@@ -3,6 +3,7 @@
 pub mod bench;
 #[cfg(windows)]
 pub mod display_events;
+pub mod feeds;
 pub mod gpu;
 #[cfg(windows)]
 pub mod media_events;
