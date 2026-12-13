@@ -9,6 +9,9 @@ pub mod fetch;
 pub mod schedule;
 pub mod store;
 pub mod worker;
+pub mod discover;
+pub mod clean;
+pub mod opml;
 
 #[cfg(test)]
 mod test_server;
@@ -41,13 +44,5 @@ mod tests {
         .unwrap();
         let found: String = db.query_row("SELECT title FROM articles WHERE articles MATCH 'edition'", [], |row| row.get(0)).unwrap();
         assert_eq!(found, "Rust 2027");
-    }
-
-    #[test]
-    fn cleaned_html_runs_nothing() {
-        let html = r#"<p onclick="steal()">Hi <a href="javascript:steal()">link</a><img src="x.png" onerror="steal()"></p><script>steal()</script>"#;
-        let clean = ammonia::clean(html);
-        assert!(!clean.contains("steal"), "{clean}");
-        assert!(clean.contains("<p>Hi"), "{clean}");
     }
 }
