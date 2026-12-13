@@ -443,6 +443,7 @@ pub fn run() {
             fork::feeds::commands::holmlet_feeds_star,
             fork::feeds::commands::holmlet_feeds_mark_all,
             fork::feeds::commands::holmlet_feeds_open,
+            fork::feeds::commands::holmlet_feeds_search,
             fork::feeds::reader::holmlet_feeds_article,
             fork::feeds::reader::holmlet_feeds_link,
             fork::feeds::reader::holmlet_feeds_image,

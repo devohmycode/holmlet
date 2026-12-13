@@ -21,6 +21,7 @@ export interface Cursor {
 }
 
 export interface Query {
+  words?: string;
   feed?: number | null;
   folder?: number | null;
   unread?: boolean;

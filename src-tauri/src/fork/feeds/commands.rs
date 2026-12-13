@@ -191,3 +191,8 @@ pub fn holmlet_feeds_export(app: AppHandle) -> Result<String, String> {
 fn unix_now() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
 }
+
+#[tauri::command]
+pub fn holmlet_feeds_search(app: AppHandle, query: ArticleQuery, words: String) -> Result<Vec<ArticleRow>, String> {
+    Ok(with(&app, |s| s.search_articles(&query, &words))?.unwrap_or_default())
+}

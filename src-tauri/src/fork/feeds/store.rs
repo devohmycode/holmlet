@@ -636,3 +636,78 @@ impl Store {
         Ok(item)
     }
 }
+
+impl Store {
+    /// Apply the scope and cursor to full-text matches before taking the page. Return plain snippets, never markup.
+    pub fn search_articles(&self, query: &ArticleQuery, words: &str) -> rusqlite::Result<Vec<ArticleRow>> {
+        let Some(pattern) = fts_query(words) else { return self.articles(query) };
+        let (at, id) = query.before.map_or((i64::MAX, i64::MAX), |c| (c.at, c.id));
+        let mut stmt = self.db.prepare_cached(
+            // Sort matching ids first. Asking FTS for snippets during the sort can tokenize every matching document.
+            "WITH page AS MATERIALIZED (
+             SELECT a.id, coalesce(a.published, a.first_seen) AS at
+             FROM articles_text JOIN articles a ON a.id = articles_text.rowid JOIN feeds f ON f.id = a.feed
+             WHERE articles_text MATCH ?1 AND (?2 IS NULL OR a.feed = ?2) AND (?3 IS NULL OR f.folder = ?3)
+                 AND (?4 = 0 OR a.read = 0) AND (?5 = 0 OR a.starred = 1)
+                 AND (at < ?6 OR (at = ?6 AND a.id < ?7))
+             ORDER BY at DESC, a.id DESC LIMIT ?8)
+             SELECT a.id, a.feed, a.title, a.author, p.at, a.link, snippet(articles_text, 2, '', '', '…', 32), a.read, a.starred
+             FROM page p CROSS JOIN articles_text JOIN articles a ON a.id = p.id
+             WHERE articles_text.rowid = p.id AND articles_text MATCH ?1
+             ORDER BY p.at DESC, p.id DESC",
+        )?;
+        let rows = stmt.query_map(params![pattern, query.feed, query.folder, query.unread, query.starred, at, id, query.limit.clamp(1, 500) as i64], |r| {
+            Ok(ArticleRow {
+                id: r.get(0)?, feed: r.get(1)?, title: r.get(2)?, author: r.get(3)?, at: r.get(4)?, link: r.get(5)?,
+                preview: r.get(6)?, read: r.get(7)?, starred: r.get(8)?,
+            })
+        })?;
+        rows.collect()
+    }
+}
+
+#[cfg(test)]
+mod search_tests {
+    use super::*;
+
+    fn populated(count: i64) -> Store {
+        let db = Store::memory().unwrap();
+        db.db.execute_batch("INSERT INTO folders (id, name) VALUES (1, 'Science');
+            INSERT INTO feeds (id, address, added_at, folder) VALUES (1, 'https://a.example', 1, 1), (2, 'https://b.example', 1, NULL);").unwrap();
+        db.db.execute("WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n < ?1)
+            INSERT INTO articles (id, feed, key, title, author, text, read, starred, first_seen, seen_at)
+            SELECT n, 1+n%2, n, 'Café ' || n, 'Ada', 'The sky at night ' || CASE WHEN n%10 = 0 THEN 'observatory' ELSE 'stars' END,
+                   n%3 = 0, n%4 = 0, 100, 100 FROM seq", [count]).unwrap();
+        db
+    }
+
+    #[test]
+    fn search_keeps_the_scope_filters_and_cursor() {
+        let db = populated(20);
+        let mut q = ArticleQuery { folder: Some(1), limit: 2, ..Default::default() };
+        let page = db.search_articles(&q, "cafe Ada nig").unwrap();
+        assert_eq!(page.iter().map(|a| a.id).collect::<Vec<_>>(), [20, 18]);
+        q.before = Some(Cursor { at: 100, id: 18 });
+        q.unread = true;
+        q.starred = true;
+        assert_eq!(db.search_articles(&q, "sky").unwrap().iter().map(|a| a.id).collect::<Vec<_>>(), [16, 8]);
+        q.feed = Some(2);
+        assert!(db.search_articles(&q, "sky").unwrap().is_empty());
+        assert_eq!(db.search_articles(&q, "  ").unwrap(), db.articles(&q).unwrap());
+    }
+
+    #[test]
+    #[ignore = "timing check on a populated in-memory index"]
+    fn search_ten_thousand_articles() {
+        let db = populated(10_000);
+        let q = ArticleQuery { limit: 60, ..Default::default() };
+        for words in ["Ada obs", "night"] {
+            let start = std::time::Instant::now();
+            let page = db.search_articles(&q, words).unwrap();
+            let elapsed = start.elapsed();
+            eprintln!("{words}: {elapsed:?}");
+            assert_eq!(page.len(), 60);
+            assert!(elapsed.as_millis() < 100);
+        }
+    }
+}

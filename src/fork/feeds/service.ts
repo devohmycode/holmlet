@@ -4,6 +4,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { isNative } from "../../platform/native";
+import { matches, searchTerms } from "./search";
 import { webLink } from "./reader";
 import { page, type Article, type Query } from "./list";
 
@@ -102,9 +103,12 @@ export const feeds = {
     return { feeds: sampleFeeds.map((f) => ({ ...f, unread: all.filter((a) => a.feed === f.id && !a.read).length })), folders: sampleFolders };
   },
   async articles(query: Query): Promise<Article[]> {
-    if (isNative) return invoke("holmlet_feeds_articles", { query });
+    const { words, ...scope } = query;
+    if (isNative) return words ? invoke("holmlet_feeds_search", { query: scope, words }) : invoke("holmlet_feeds_articles", { query: scope });
     await wait();
-    return page(sampleArticles(), query, sampleFolder).map((a) => ({ ...a }));
+    const terms = searchTerms(words ?? "");
+    const all = words ? sampleArticles().filter((a) => matches([a.title, a.author, a.preview, "Explore the archive for more stories"].join(" "), terms)) : sampleArticles();
+    return page(all, scope, sampleFolder).map((a) => ({ ...a }));
   },
   async article(article: number): Promise<FullArticle> {
     if (isNative) return invoke("holmlet_feeds_article", { article });
