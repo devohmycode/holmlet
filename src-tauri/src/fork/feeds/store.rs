@@ -338,7 +338,7 @@ fn fts_query(words: &str) -> Option<String> {
 }
 
 /// The text of some HTML, for the index: tags out, the contents of scripts and styles out, the common entities read, spaces folded.
-fn plain_text(html: &str) -> String {
+pub(super) fn plain_text(html: &str) -> String {
     let mut text = String::with_capacity(html.len());
     let mut rest = html;
     while let Some(open) = rest.find('<') {
