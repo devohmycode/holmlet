@@ -87,7 +87,7 @@ pub struct Entry {
 }
 
 /// A file that comes with an article: a podcast's episode, an image.
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Attachment {
     pub url: String,

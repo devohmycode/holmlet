@@ -1,0 +1,127 @@
+use super::super::fetch::{Attachment, Entry, Feed};
+use super::*;
+
+const DAY: i64 = 86_400;
+const NOW: i64 = 1_797_152_400;
+
+fn entry(key: &str, title: &str, published: Option<i64>) -> Entry {
+    Entry {
+        id: key.into(),
+        title: Some(title.into()),
+        author: Some("Ada".into()),
+        published,
+        updated: None,
+        link: Some(format!("https://example.com/{key}")),
+        summary: None,
+        content: Some(format!("<p>{title} <b>body</b></p>")),
+        attachments: Vec::new(),
+    }
+}
+
+fn feed(entries: Vec<Entry>) -> Feed {
+    Feed { title: Some("Blog".into()), site: Some("https://example.com/".into()), icon: None, ttl: Some(60), entries }
+}
+
+fn count(store: &Store, sql: &str) -> i64 {
+    store.db().query_row(sql, [], |row| row.get(0)).unwrap()
+}
+
+#[test]
+fn an_empty_database_gets_the_whole_schema_once() {
+    let dir = std::env::temp_dir().join(format!("holmlet-feeds-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("feeds.db");
+    let _ = std::fs::remove_file(&path);
+    let store = Store::open(&path).unwrap();
+    assert_eq!(store.version().unwrap(), MIGRATIONS.len() as i64);
+    let id = store.add_feed("https://example.com/feed", NOW).unwrap();
+    drop(store);
+    let again = Store::open(&path).unwrap();
+    assert_eq!(again.version().unwrap(), MIGRATIONS.len() as i64);
+    assert_eq!(again.add_feed("https://example.com/feed", NOW).unwrap(), id, "the feed is still there, and not added twice");
+    drop(again);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_known_article_is_not_added_twice_and_keeps_its_state() {
+    let mut store = Store::memory().unwrap();
+    let id = store.add_feed("https://example.com/feed", NOW).unwrap();
+    let first = feed(vec![entry("a", "First", Some(NOW - DAY)), entry("b", "Second", Some(NOW))]);
+    assert_eq!(store.save(id, &first, NOW).unwrap(), Saved { added: 2, changed: 0 });
+    let a = store.article(id, "a").unwrap().unwrap();
+    store.set_read(a, true).unwrap();
+    store.set_starred(a, true).unwrap();
+    assert_eq!(store.save(id, &first, NOW + 60).unwrap(), Saved { added: 0, changed: 0 });
+    assert_eq!(count(&store, "SELECT count(*) FROM articles"), 2);
+    assert_eq!(count(&store, &format!("SELECT read + starred FROM articles WHERE id = {a}")), 2);
+    assert_eq!(count(&store, &format!("SELECT seen_at FROM articles WHERE id = {a}")), NOW + 60);
+    assert_eq!(count(&store, "SELECT fetched_at FROM feeds"), NOW + 60);
+}
+
+#[test]
+fn a_changed_article_is_updated_and_its_index_follows() {
+    let mut store = Store::memory().unwrap();
+    let id = store.add_feed("https://example.com/feed", NOW).unwrap();
+    store.save(id, &feed(vec![entry("a", "Rust edition", Some(NOW))]), NOW).unwrap();
+    let a = store.article(id, "a").unwrap().unwrap();
+    store.set_read(a, true).unwrap();
+    assert_eq!(store.search("edition", 10).unwrap(), vec![a]);
+
+    let mut changed = entry("a", "Weather report", Some(NOW));
+    changed.attachments.push(Attachment { url: "https://example.com/a.mp3".into(), mime: Some("audio/mpeg".into()), length: None });
+    assert_eq!(store.save(id, &feed(vec![changed]), NOW + 60).unwrap(), Saved { added: 0, changed: 1 });
+    assert_eq!(store.search("edition", 10).unwrap(), Vec::<i64>::new());
+    assert_eq!(store.search("weath", 10).unwrap(), vec![a], "the last word matches as a prefix");
+    assert_eq!(count(&store, &format!("SELECT read FROM articles WHERE id = {a}")), 1, "a change leaves it read");
+    let attachments: String = store.db().query_row("SELECT attachments FROM articles", [], |row| row.get(0)).unwrap();
+    assert!(attachments.contains("a.mp3"), "{attachments}");
+}
+
+#[test]
+fn the_index_reads_text_not_markup() {
+    let mut store = Store::memory().unwrap();
+    let id = store.add_feed("https://example.com/feed", NOW).unwrap();
+    let mut e = entry("a", "Title", Some(NOW));
+    e.content = Some(r#"<p class="lead">Caf&eacute; &amp; cr&egrave;me</p><script>var hidden = 1;</script><a href="https://x">link</a>"#.into());
+    store.save(id, &feed(vec![e]), NOW).unwrap();
+    assert!(store.search("lead", 10).unwrap().is_empty(), "attributes are not indexed");
+    assert!(store.search("hidden", 10).unwrap().is_empty(), "scripts are not indexed");
+    assert_eq!(store.search("link", 10).unwrap().len(), 1);
+    assert_eq!(store.search("\"quoted", 10).unwrap(), Vec::<i64>::new(), "a stray quote is not a syntax error");
+    assert_eq!(plain_text("<p>a&nbsp;&lt;b&gt;</p>  <style>p{}</style>c"), "a <b> c");
+}
+
+#[test]
+fn the_purge_takes_old_and_surplus_articles_the_feed_dropped_but_spares_starred_ones() {
+    let mut store = Store::memory().unwrap();
+    let id = store.add_feed("https://example.com/feed", NOW).unwrap();
+    let old = |k: &str| entry(k, k, Some(NOW - 90 * DAY));
+    store.save(id, &feed(vec![old("old"), old("starred"), old("listed"), entry("new", "new", Some(NOW - DAY))]), NOW - DAY).unwrap();
+    store.set_starred(store.article(id, "starred").unwrap().unwrap(), true).unwrap();
+    // The next fetch no longer lists "old" and "starred"; "listed" is still in the feed.
+    store.save(id, &feed(vec![old("listed"), entry("new", "new", Some(NOW - DAY))]), NOW).unwrap();
+    assert_eq!(store.purge(NOW, Keep::default()).unwrap(), 1);
+    assert_eq!(store.article(id, "old").unwrap(), None);
+    assert!(store.article(id, "starred").unwrap().is_some());
+    assert!(store.article(id, "listed").unwrap().is_some(), "an article still in the feed stays, or it would come back as new");
+
+    // Past the newest kept per feed: the oldest dropped one goes, even when recent.
+    let recent: Vec<Entry> = (0..5).map(|i| entry(&format!("r{i}"), "r", Some(NOW - i * 60))).collect();
+    store.save(id, &feed(recent), NOW).unwrap();
+    store.save(id, &feed(Vec::new()), NOW + 60).unwrap();
+    store.purge(NOW + 60, Keep { days: 60, per_feed: 3 }).unwrap();
+    assert!(store.article(id, "r0").unwrap().is_some());
+    assert!(store.article(id, "r4").unwrap().is_none());
+    assert!(store.article(id, "starred").unwrap().is_some());
+}
+
+#[test]
+fn removing_a_feed_removes_its_articles_and_their_index() {
+    let mut store = Store::memory().unwrap();
+    let id = store.add_feed("https://example.com/feed", NOW).unwrap();
+    store.save(id, &feed(vec![entry("a", "Gone soon", Some(NOW))]), NOW).unwrap();
+    store.remove_feed(id).unwrap();
+    assert_eq!(count(&store, "SELECT count(*) FROM articles"), 0);
+    assert!(store.search("gone", 10).unwrap().is_empty());
+}

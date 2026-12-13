@@ -1,0 +1,289 @@
+//! The feed reader's local database (SQLite, in the app's data folder): folders, feeds with what their last fetch left, and articles
+//! with a full-text index over their title, author and text.
+//!
+//! The schema carries its version (`PRAGMA user_version`); `open` applies the migrations it lacks, in one transaction each.
+//!
+//! Saving a fetch adds the articles not seen before and updates the ones whose text changed, leaving read and starred as they were.
+//! Every article present in a fetch is marked seen at that time. The purge only takes articles the feed no longer lists (seen before
+//! its last fetch), so one still in the feed never comes back as new; of those, it takes the ones older than the days kept, or past
+//! the newest kept for their feed, and never a starred one.
+
+use std::path::Path;
+
+use rusqlite::{params, Connection, OptionalExtension};
+
+use super::fetch::Feed;
+
+/// Each migration takes the schema from its index to the next version.
+const MIGRATIONS: &[&str] = &[r#"
+CREATE TABLE folders (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE feeds (
+    id INTEGER PRIMARY KEY,
+    address TEXT NOT NULL UNIQUE,
+    -- The feed's own title, site and icon, from its last fetch; name is the user's, when renamed.
+    title TEXT,
+    name TEXT,
+    site TEXT,
+    icon TEXT,
+    folder INTEGER REFERENCES folders(id) ON DELETE SET NULL,
+    position INTEGER NOT NULL DEFAULT 0,
+    -- Minutes between fetches chosen for this feed; NULL takes the default.
+    interval INTEGER,
+    -- The feed's remote images are shown without asking.
+    images INTEGER NOT NULL DEFAULT 0,
+    etag TEXT,
+    modified TEXT,
+    -- What the feed and the site ask: minutes (ttl) and seconds (Cache-Control's max-age).
+    ttl INTEGER,
+    max_age INTEGER,
+    added_at INTEGER NOT NULL,
+    fetched_at INTEGER,
+    error TEXT,
+    failures INTEGER NOT NULL DEFAULT 0,
+    suspended INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE articles (
+    id INTEGER PRIMARY KEY,
+    feed INTEGER NOT NULL REFERENCES feeds(id) ON DELETE CASCADE,
+    -- The article's identifier in its feed.
+    key TEXT NOT NULL,
+    title TEXT,
+    author TEXT,
+    published INTEGER,
+    updated INTEGER,
+    link TEXT,
+    summary TEXT,
+    content TEXT,
+    -- JSON: [{url, mime, length}].
+    attachments TEXT NOT NULL DEFAULT '[]',
+    -- The plain text of its content or summary, for the index.
+    text TEXT NOT NULL DEFAULT '',
+    first_seen INTEGER NOT NULL,
+    seen_at INTEGER NOT NULL,
+    read INTEGER NOT NULL DEFAULT 0,
+    starred INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (feed, key)
+);
+CREATE INDEX articles_by_date ON articles (feed, coalesce(published, first_seen));
+CREATE INDEX articles_unread ON articles (read, feed);
+CREATE VIRTUAL TABLE articles_text USING fts5 (
+    title, author, text, content = 'articles', content_rowid = 'id', tokenize = 'unicode61 remove_diacritics 2'
+);
+CREATE TRIGGER articles_text_add AFTER INSERT ON articles BEGIN
+    INSERT INTO articles_text (rowid, title, author, text) VALUES (new.id, new.title, new.author, new.text);
+END;
+CREATE TRIGGER articles_text_remove AFTER DELETE ON articles BEGIN
+    INSERT INTO articles_text (articles_text, rowid, title, author, text) VALUES ('delete', old.id, old.title, old.author, old.text);
+END;
+CREATE TRIGGER articles_text_change AFTER UPDATE OF title, author, text ON articles BEGIN
+    INSERT INTO articles_text (articles_text, rowid, title, author, text) VALUES ('delete', old.id, old.title, old.author, old.text);
+    INSERT INTO articles_text (rowid, title, author, text) VALUES (new.id, new.title, new.author, new.text);
+END;
+"#];
+
+/// What the purge keeps.
+#[derive(Debug, Clone, Copy)]
+pub struct Keep {
+    pub days: i64,
+    pub per_feed: i64,
+}
+
+impl Default for Keep {
+    fn default() -> Self {
+        Keep { days: 60, per_feed: 500 }
+    }
+}
+
+/// What saving a fetch changed.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Saved {
+    pub added: usize,
+    pub changed: usize,
+}
+
+pub struct Store {
+    db: Connection,
+}
+
+impl Store {
+    /// Opens the database at `path`, creating it, and brings its schema up to date.
+    pub fn open(path: &Path) -> rusqlite::Result<Store> {
+        let db = Connection::open(path)?;
+        db.pragma_update(None, "journal_mode", "WAL")?;
+        Store::ready(db)
+    }
+
+    /// A database in memory, for tests.
+    pub fn memory() -> rusqlite::Result<Store> {
+        Store::ready(Connection::open_in_memory()?)
+    }
+
+    fn ready(mut db: Connection) -> rusqlite::Result<Store> {
+        db.pragma_update(None, "foreign_keys", true)?;
+        db.busy_timeout(std::time::Duration::from_secs(5))?;
+        migrate(&mut db)?;
+        Ok(Store { db })
+    }
+
+    pub fn version(&self) -> rusqlite::Result<i64> {
+        self.db.pragma_query_value(None, "user_version", |row| row.get(0))
+    }
+
+    /// Adds a feed by its address, or gives the one already there.
+    pub fn add_feed(&self, address: &str, now: i64) -> rusqlite::Result<i64> {
+        self.db.execute("INSERT INTO feeds (address, added_at) VALUES (?1, ?2) ON CONFLICT (address) DO NOTHING", params![address, now])?;
+        self.db.query_row("SELECT id FROM feeds WHERE address = ?1", [address], |row| row.get(0))
+    }
+
+    /// Removes a feed with its articles.
+    pub fn remove_feed(&self, feed: i64) -> rusqlite::Result<()> {
+        self.db.execute("DELETE FROM feeds WHERE id = ?1", [feed]).map(|_| ())
+    }
+
+    /// Keeps what a fetch brought: the feed's title, site, icon and ttl, and its articles.
+    pub fn save(&mut self, feed: i64, fetched: &Feed, now: i64) -> rusqlite::Result<Saved> {
+        let tx = self.db.transaction()?;
+        tx.execute(
+            "UPDATE feeds SET title = coalesce(?2, title), site = coalesce(?3, site), icon = coalesce(?4, icon), ttl = ?5,
+                 fetched_at = ?6 WHERE id = ?1",
+            params![feed, fetched.title, fetched.site, fetched.icon, fetched.ttl, now],
+        )?;
+        let mut saved = Saved::default();
+        {
+            let mut add = tx.prepare_cached(
+                "INSERT INTO articles (feed, key, title, author, published, updated, link, summary, content, attachments, text,
+                     first_seen, seen_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)
+                 ON CONFLICT (feed, key) DO NOTHING",
+            )?;
+            let mut change = tx.prepare_cached(
+                "UPDATE articles SET title = ?3, author = ?4, published = ?5, updated = ?6, link = ?7, summary = ?8, content = ?9,
+                     attachments = ?10, text = ?11
+                 WHERE feed = ?1 AND key = ?2 AND (title IS NOT ?3 OR author IS NOT ?4 OR published IS NOT ?5 OR updated IS NOT ?6
+                     OR link IS NOT ?7 OR summary IS NOT ?8 OR content IS NOT ?9 OR attachments IS NOT ?10)",
+            )?;
+            let mut seen = tx.prepare_cached("UPDATE articles SET seen_at = ?3 WHERE feed = ?1 AND key = ?2")?;
+            for e in &fetched.entries {
+                let attachments = serde_json::to_string(&e.attachments).unwrap_or_else(|_| "[]".into());
+                let text = plain_text(e.content.as_deref().or(e.summary.as_deref()).unwrap_or(""));
+                let values = params![feed, e.id, e.title, e.author, e.published, e.updated, e.link, e.summary, e.content, attachments, text];
+                if add.execute(params![feed, e.id, e.title, e.author, e.published, e.updated, e.link, e.summary, e.content, attachments, text, now])? == 1 {
+                    saved.added += 1;
+                    continue;
+                }
+                if change.execute(values)? == 1 {
+                    saved.changed += 1;
+                }
+                seen.execute(params![feed, e.id, now])?;
+            }
+        }
+        tx.commit()?;
+        Ok(saved)
+    }
+
+    /// Takes out the articles their feed no longer lists that are older than `keep.days`, or past the `keep.per_feed` newest of their
+    /// feed; never a starred one. Gives how many went.
+    pub fn purge(&self, now: i64, keep: Keep) -> rusqlite::Result<usize> {
+        self.db.execute(
+            "DELETE FROM articles WHERE id IN (
+                 SELECT a.id FROM (
+                     SELECT id, feed, starred, seen_at, coalesce(published, first_seen) AS at,
+                         row_number() OVER (PARTITION BY feed ORDER BY coalesce(published, first_seen) DESC, id DESC) AS rank
+                     FROM articles
+                 ) a JOIN feeds f ON f.id = a.feed
+                 WHERE a.starred = 0 AND a.seen_at < f.fetched_at AND (a.at < ?1 OR a.rank > ?2)
+             )",
+            params![now - keep.days * 86_400, keep.per_feed],
+        )
+    }
+
+    pub fn set_read(&self, article: i64, read: bool) -> rusqlite::Result<()> {
+        self.db.execute("UPDATE articles SET read = ?2 WHERE id = ?1", params![article, read]).map(|_| ())
+    }
+
+    pub fn set_starred(&self, article: i64, starred: bool) -> rusqlite::Result<()> {
+        self.db.execute("UPDATE articles SET starred = ?2 WHERE id = ?1", params![article, starred]).map(|_| ())
+    }
+
+    /// The articles whose title, author or text hold every word of `words`, newest first (word prefixes match the last word).
+    pub fn search(&self, words: &str, limit: usize) -> rusqlite::Result<Vec<i64>> {
+        let Some(query) = fts_query(words) else { return Ok(Vec::new()) };
+        let mut found = self.db.prepare_cached(
+            "SELECT a.id FROM articles_text t JOIN articles a ON a.id = t.rowid WHERE articles_text MATCH ?1
+             ORDER BY coalesce(a.published, a.first_seen) DESC LIMIT ?2",
+        )?;
+        let ids = found.query_map(params![query, limit as i64], |row| row.get(0))?.collect();
+        ids
+    }
+
+    /// The article's row id, by its feed and its identifier there.
+    pub fn article(&self, feed: i64, key: &str) -> rusqlite::Result<Option<i64>> {
+        self.db.query_row("SELECT id FROM articles WHERE feed = ?1 AND key = ?2", params![feed, key], |row| row.get(0)).optional()
+    }
+
+    #[cfg(test)]
+    fn db(&self) -> &Connection {
+        &self.db
+    }
+}
+
+fn migrate(db: &mut Connection) -> rusqlite::Result<()> {
+    let version: i64 = db.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    for (at, migration) in MIGRATIONS.iter().enumerate().skip(version as usize) {
+        let tx = db.transaction()?;
+        tx.execute_batch(migration)?;
+        tx.pragma_update(None, "user_version", at as i64 + 1)?;
+        tx.commit()?;
+    }
+    Ok(())
+}
+
+/// The user's words as an FTS5 query: each one quoted, so none is read as an operator; the last one also matches as a prefix.
+fn fts_query(words: &str) -> Option<String> {
+    let words: Vec<String> = words.split_whitespace().map(|w| format!("\"{}\"", w.replace('"', "\"\""))).collect();
+    let last = words.last()?.clone();
+    let mut query = words[..words.len() - 1].join(" ");
+    if !query.is_empty() {
+        query.push(' ');
+    }
+    query.push_str(&last);
+    query.push('*');
+    Some(query)
+}
+
+/// The text of some HTML, for the index: tags out, the contents of scripts and styles out, the common entities read, spaces folded.
+fn plain_text(html: &str) -> String {
+    let mut text = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some(open) = rest.find('<') {
+        text.push_str(&rest[..open]);
+        text.push(' ');
+        let tag = &rest[open..];
+        let lower = tag.get(..8).unwrap_or(tag).to_ascii_lowercase();
+        let skip_to = if lower.starts_with("<script") { Some("</script") } else if lower.starts_with("<style") { Some("</style") } else { None };
+        rest = match skip_to {
+            Some(end) => match tag.to_ascii_lowercase().find(end) {
+                Some(at) => tag[at..].find('>').map_or("", |close| &tag[at + close + 1..]),
+                None => "",
+            },
+            None => tag.find('>').map_or("", |close| &tag[close + 1..]),
+        };
+    }
+    text.push_str(rest);
+    let text = text
+        .replace("&nbsp;", " ")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&");
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+#[cfg(test)]
+mod tests;

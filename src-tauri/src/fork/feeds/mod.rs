@@ -5,6 +5,7 @@
 //! cleans their HTML. Feeds are fetched with the app's `reqwest`, OPML is read and written with its `quick-xml`.
 
 pub mod fetch;
+pub mod store;
 
 #[cfg(test)]
 mod tests {
