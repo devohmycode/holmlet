@@ -4,6 +4,8 @@
 //! Its three crates: `feed-rs` reads every format, `rusqlite` (SQLite built in, FTS5 included) keeps the articles, `ammonia`
 //! cleans their HTML. Feeds are fetched with the app's `reqwest`, OPML is read and written with its `quick-xml`.
 
+pub mod fetch;
+
 #[cfg(test)]
 mod tests {
     #[test]

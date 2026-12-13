@@ -232,6 +232,9 @@ harness = false
 feed-rs = "2.4"
 rusqlite = { version = "0.44", features = ["bundled"] }
 ammonia = "4.2"
+# Feeds sent compressed, and a feed whose charset only its Content-Type names (encoding_rs: already in the tree through reqwest).
+reqwest = { version = "0.13", default-features = false, features = ["gzip"] }
+encoding_rs = "0.8"
 
 [profile.release]
 codegen-units = 1
