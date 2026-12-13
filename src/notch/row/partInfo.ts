@@ -1,5 +1,5 @@
 import {
-  AppWindow, ArrowsLeftRight, BatteryFull, Bluetooth, CalendarBlank, ChartDonut, ChartLineUp, ChatCircle, CheckCircle, Clock, ClockClockwise, CloudSun, Coffee, Cloud, Cpu, CurrencyDollar, DownloadSimple, Gauge,
+  Broadcast, AppWindow, ArrowsLeftRight, BatteryFull, Bluetooth, CalendarBlank, ChartDonut, ChartLineUp, ChatCircle, CheckCircle, Clock, ClockClockwise, CloudSun, Coffee, Cloud, Cpu, CurrencyDollar, DownloadSimple, Gauge,
   GlobeHemisphereWest, HardDrives, GithubLogo, Hourglass, ImageSquare, Microphone, Monitor, MusicNote, NotePencil, NumberSquareOne, SunHorizon, TerminalWindow, Thermometer, Timer, Waveform,
   type Icon,
 } from "../../ui/iconset";
@@ -18,6 +18,7 @@ export const partInfo: Record<PartId, { label: string; icon: Icon; hue: Hue }> =
   clock: { label: "Uhrzeit", icon: Clock, hue: "blue" },
   github: { label: "GitHub heute", icon: GithubLogo, hue: "violet" },
   leetcode: { label: "LeetCode heute", icon: LeetcodeLogo, hue: "amber" },
+  feeds: { label: "RSS-Feeds", icon: Broadcast, hue: "orange" },
   calendar: { label: "Nächster Termin", icon: CalendarBlank, hue: "red" },
   script: { label: "Skript-Anzeigen (crest-notify)", icon: TerminalWindow, hue: "slate" },
   downloads: { label: "Downloads", icon: DownloadSimple, hue: "teal" },

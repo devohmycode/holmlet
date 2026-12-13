@@ -5,7 +5,7 @@ import { t } from "../../i18n";
 import { fontEpoch } from "../../notch/row/measure";
 import { nav } from "../../notch/nav";
 import { secrets } from "../../platform/services";
-import { PART_IDS, type PartId } from "../../notch/row/parts";
+import { BAR_PART_IDS as PART_IDS, type PartId } from "../../notch/row/parts";
 import { partInfo } from "../../notch/row/partInfo";
 import { settings, type Settings } from "../../settings/store";
 import type { RowSymbol } from "../../ui/materialNames";
@@ -145,6 +145,7 @@ const SYMBOL: Record<PartId, RowSymbol> = {
   revenue: "attach_money",
   cloudflare: "cloud",
   screens: "desktop_windows",
+  feeds: "wifi_tethering",
 };
 /** Each Windows button's row symbol under Material: the Material glyph of its own icon (SysItems.tsx SYS_INFO). */
 const SYS_SYMBOL: Record<SysId, RowSymbol> = {

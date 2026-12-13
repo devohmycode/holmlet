@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Plus, X } from "../../ui/iconset";
 import { t } from "../../i18n";
-import { PART_IDS } from "../../notch/row/parts";
+import { BAR_PART_IDS as PART_IDS } from "../../notch/row/parts";
 import { partInfo } from "../../notch/row/partInfo";
 import { settings, updateSettings, type Settings } from "../../settings/store";
 import { clocks } from "../clocks/store";
