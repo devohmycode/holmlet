@@ -1,7 +1,6 @@
-use std::io::{Read, Write};
-use std::net::TcpListener;
-use std::sync::{Arc, Mutex};
+use std::io::Write;
 
+use super::super::test_server::{reply_with, serve, Server};
 use super::*;
 
 const RSS2: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -117,44 +116,6 @@ fn latin1_reads_from_its_declaration_or_its_content_type() {
 fn max_age_reads_from_cache_control() {
     assert_eq!(max_age("public, max-age=1800"), Some(1800));
     assert_eq!(max_age("no-cache"), None);
-}
-
-/// A server on this PC that answers each path with its canned reply, and keeps the requests it got.
-struct Server {
-    base: String,
-    requests: Arc<Mutex<Vec<String>>>,
-}
-
-fn serve(routes: Vec<(&'static str, Vec<u8>)>) -> Server {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let base = format!("http://{}", listener.local_addr().unwrap());
-    let requests = Arc::new(Mutex::new(Vec::new()));
-    let seen = requests.clone();
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(mut stream) = stream else { continue };
-            let mut request = Vec::new();
-            let mut buf = [0; 4096];
-            while !request.windows(4).any(|w| w == b"\r\n\r\n") {
-                match stream.read(&mut buf) {
-                    Ok(0) | Err(_) => break,
-                    Ok(n) => request.extend_from_slice(&buf[..n]),
-                }
-            }
-            let request = String::from_utf8_lossy(&request).into_owned();
-            let path = request.split_whitespace().nth(1).unwrap_or("").to_string();
-            seen.lock().unwrap().push(request);
-            let reply = routes.iter().find(|(p, _)| *p == path).map(|(_, r)| r.clone());
-            let _ = stream.write_all(&reply.unwrap_or_else(|| reply_with("404 Not Found", "", b"")));
-        }
-    });
-    Server { base, requests }
-}
-
-fn reply_with(status: &str, headers: &str, body: &[u8]) -> Vec<u8> {
-    let mut reply = format!("HTTP/1.1 {status}\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n", body.len()).into_bytes();
-    reply.extend_from_slice(body);
-    reply
 }
 
 fn run(server: &Server, path: &str, known: &Validators) -> Result<Fetch, String> {

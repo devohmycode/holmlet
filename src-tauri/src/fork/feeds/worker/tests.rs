@@ -1,0 +1,84 @@
+use super::super::fetch::builder;
+use super::super::test_server::{reply_with, serve};
+use super::*;
+
+const FEED: &str = r#"<?xml version="1.0"?><rss version="2.0"><channel><title>Blog</title><link>https://example.com/</link>
+<item><title>One</title><guid>1</guid></item><item><title>Two</title><guid>2</guid></item></channel></rss>"#;
+
+fn block_on<F: std::future::Future>(f: F) -> F::Output {
+    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(f)
+}
+
+fn timing(store: &Store, feed: i64) -> schedule::Timing {
+    store.timings().unwrap().into_iter().find(|t| t.feed == feed).unwrap()
+}
+
+#[test]
+fn a_failing_feed_slows_down_without_holding_up_the_others() {
+    let server = serve(vec![
+        ("/ok", reply_with("200 OK", "ETag: \"e1\"\r\n", FEED.as_bytes())),
+        ("/broken", reply_with("500 Internal Server Error", "", b"")),
+        ("/gone", reply_with("410 Gone", "", b"")),
+        ("/moved", reply_with("301 Moved Permanently", "Location: /ok2\r\n", b"")),
+        ("/ok2", reply_with("200 OK", "", FEED.as_bytes())),
+    ]);
+    let mut store = Store::memory().unwrap();
+    let ids: Vec<i64> =
+        ["/ok", "/broken", "/gone", "/moved"].iter().map(|p| store.add_feed(&format!("{}{p}", server.base), 1000).unwrap()).collect();
+    let client = builder().no_proxy().build().unwrap();
+    assert_eq!(schedule::due_now(&store.timings().unwrap(), 1000).len(), 4, "new feeds are all due");
+
+    let mut reports = block_on(round(&mut store, &client, ids.clone()));
+    reports.sort_by_key(|r| r.feed);
+    assert_eq!(reports[0], Report { feed: ids[0], added: 2, changed: 0, error: None });
+    assert_eq!(reports[1].error.as_deref(), Some("failed"));
+    assert_eq!(reports[2].error.as_deref(), Some("gone"));
+    assert_eq!(reports[3].added, 2);
+
+    let (ok, broken, gone) = (timing(&store, ids[0]), timing(&store, ids[1]), timing(&store, ids[2]));
+    assert_eq!((ok.failures, broken.failures), (0, 1));
+    assert!(schedule::due(&broken).unwrap() >= broken.tried_at.unwrap() + 3600, "one failure doubles the wait");
+    assert!(gone.suspended && schedule::due(&gone).is_none());
+    assert_eq!(store.request(ids[0]).unwrap().unwrap().1.etag.as_deref(), Some("\"e1\""));
+    assert_eq!(store.request(ids[3]).unwrap().unwrap().0, format!("{}/ok2", server.base), "the moved feed keeps its new address");
+
+    // The next round sends what the last copy came with, and a success clears the failures.
+    let again = block_on(round(&mut store, &client, vec![ids[0]]));
+    assert_eq!(again[0].added, 0);
+    let request = server.requests.lock().unwrap().iter().rev().find(|r| r.starts_with("GET /ok ")).cloned().unwrap();
+    assert!(request.to_ascii_lowercase().contains("if-none-match: \"e1\""), "{request}");
+}
+
+#[test]
+fn a_round_fetches_many_feeds_a_few_at_a_time() {
+    let server = serve(vec![("/feed", reply_with("200 OK", "", FEED.as_bytes()))]);
+    let mut store = Store::memory().unwrap();
+    let ids: Vec<i64> = (0..10).map(|i| store.add_feed(&format!("{}/feed?{i}", server.base), 1000).unwrap()).collect();
+    let client = builder().no_proxy().build().unwrap();
+    let reports = block_on(round(&mut store, &client, ids));
+    assert_eq!(reports.len(), 10);
+    assert!(reports.iter().all(|r| r.added == 2 && r.error.is_none()));
+    assert!(schedule::due_now(&store.timings().unwrap(), unix_now()).is_empty(), "nothing is due right after");
+}
+
+#[test]
+fn the_loop_fetches_what_is_due_answers_a_request_and_ends_with_its_mailbox() {
+    let server = serve(vec![("/feed", reply_with("200 OK", "", FEED.as_bytes()))]);
+    let store = Store::memory().unwrap();
+    let feed = store.add_feed(&format!("{}/feed", server.base), 1000).unwrap();
+    let client = builder().no_proxy().build().unwrap();
+    let (tx, rx) = unbounded_channel();
+    let told = std::sync::Arc::new(Mutex::new(Vec::<Vec<Report>>::new()));
+    let seen = told.clone();
+    tx.send(Ask::Refresh(Some(feed))).unwrap();
+    drop(tx);
+    block_on(serve_loop(store, client, rx, move |r| seen.lock().unwrap().push(r.to_vec())));
+    let told = told.lock().unwrap();
+    assert_eq!(told.len(), 2, "the due round, then the asked one");
+    assert_eq!(told[0][0].added, 2);
+    assert_eq!(told[1][0], Report { feed, added: 0, changed: 0, error: None });
+}
+
+async fn serve_loop(store: Store, client: reqwest::Client, rx: UnboundedReceiver<Ask>, tell: impl Fn(&[Report])) {
+    super::serve(store, client, rx, tell).await
+}

@@ -125,3 +125,31 @@ fn removing_a_feed_removes_its_articles_and_their_index() {
     assert_eq!(count(&store, "SELECT count(*) FROM articles"), 0);
     assert!(store.search("gone", 10).unwrap().is_empty());
 }
+
+#[test]
+fn a_first_version_database_moves_to_the_last_keeping_its_feeds() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(MIGRATIONS[0]).unwrap();
+    db.pragma_update(None, "user_version", 1).unwrap();
+    db.execute("INSERT INTO feeds (address, added_at, fetched_at) VALUES ('https://example.com/feed', 1, 500)", []).unwrap();
+    migrate(&mut db).unwrap();
+    let store = Store { db };
+    assert_eq!(store.version().unwrap(), MIGRATIONS.len() as i64);
+    let timing = store.timings().unwrap().pop().unwrap();
+    assert_eq!(timing.tried_at, Some(500), "the last fetch counts as the last try");
+}
+
+#[test]
+fn an_error_counts_a_failure_and_a_success_clears_it() {
+    let mut store = Store::memory().unwrap();
+    let id = store.add_feed("https://example.com/feed", NOW).unwrap();
+    let report = store.record(id, Err("offline".into()), NOW).unwrap();
+    assert_eq!(report.error.as_deref(), Some("offline"));
+    store.record(id, Err("offline".into()), NOW + 60).unwrap();
+    assert_eq!(store.timings().unwrap()[0].failures, 2);
+    assert_eq!(count(&store, "SELECT count(*) FROM feeds WHERE fetched_at IS NULL"), 1, "a failure is not a fetch");
+    let fetch = Fetch { outcome: Outcome::NotModified, moved_to: None, validators: Validators::default(), max_age: Some(900) };
+    store.record(id, Ok(fetch), NOW + 120).unwrap();
+    let t = store.timings().unwrap().pop().unwrap();
+    assert_eq!((t.failures, t.tried_at, t.max_age), (0, Some(NOW + 120), Some(900)));
+}

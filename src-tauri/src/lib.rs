@@ -427,6 +427,7 @@ pub fn run() {
         })
         .invoke_handler({
             let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
+            fork::feeds::worker::holmlet_feeds_refresh,
             hit_test::set_hit_rect,
             hit_test::set_pet_rect,
             hit_test::set_pinned,
@@ -1141,6 +1142,7 @@ pub fn run() {
             #[cfg(windows)]
             display::spawn(app.handle().clone(), window);
             mirror::spawn(app.handle().clone());
+            fork::feeds::worker::spawn(app.handle().clone());
             media::spawn(app.handle().clone());
             clipboard::spawn(app.handle().clone());
             audio::spawn(app.handle().clone(), &app.state::<audio::AudioState>());

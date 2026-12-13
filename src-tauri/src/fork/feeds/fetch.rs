@@ -26,7 +26,7 @@ pub fn client() -> Result<reqwest::Client, String> {
     builder().build().map_err(|_| "failed".to_string())
 }
 
-fn builder() -> reqwest::ClientBuilder {
+pub(crate) fn builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder().timeout(TIMEOUT).user_agent(AGENT).redirect(reqwest::redirect::Policy::none())
 }
 
