@@ -2686,5 +2686,7 @@
  "{n} · {s} {p} %": "{n} · {s} {p} %",
  "{n} · nicht angewendet": "{n} · не применено",
  "{n} · {f} von {t} fehlgeschlagen": "{n} · не удалось {f} из {t}",
- "{n} · {e}": "{n} · {e}"
+ "{n} · {e}": "{n} · {e}",
+ "RSS-Feeds": "RSS-ленты",
+ "Noch keine Artikel.": "Статей пока нет."
 }

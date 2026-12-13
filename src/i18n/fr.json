@@ -2686,5 +2686,7 @@
  "{n} · {s} {p} %": "{n} · {s} {p} %",
  "{n} · nicht angewendet": "{n} · non appliqué",
  "{n} · {f} von {t} fehlgeschlagen": "{n} · {f} sur {t} en échec",
- "{n} · {e}": "{n} · {e}"
+ "{n} · {e}": "{n} · {e}",
+ "RSS-Feeds": "Flux",
+ "Noch keine Artikel.": "Aucun article pour le moment."
 }

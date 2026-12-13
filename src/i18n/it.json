@@ -2686,5 +2686,7 @@
  "{n} · {s} {p} %": "{n} · {s} {p} %",
  "{n} · nicht angewendet": "{n} · non applicato",
  "{n} · {f} von {t} fehlgeschlagen": "{n} · {f} su {t} non riusciti",
- "{n} · {e}": "{n} · {e}"
+ "{n} · {e}": "{n} · {e}",
+ "RSS-Feeds": "Feed RSS",
+ "Noch keine Artikel.": "Ancora nessun articolo."
 }

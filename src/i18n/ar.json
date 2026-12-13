@@ -2686,5 +2686,7 @@
  "{n} · {s} {p} %": "{n} · {s} {p} %",
  "{n} · nicht angewendet": "{n} · لم يُطبَّق",
  "{n} · {f} von {t} fehlgeschlagen": "{n} · فشل {f} من {t}",
- "{n} · {e}": "{n} · {e}"
+ "{n} · {e}": "{n} · {e}",
+ "RSS-Feeds": "خلاصات RSS",
+ "Noch keine Artikel.": "لا توجد مقالات بعد."
 }

@@ -2686,5 +2686,7 @@
  "{n} · {s} {p} %": "{n} · {s} {p} %",
  "{n} · nicht angewendet": "{n} · लागू नहीं हुआ",
  "{n} · {f} von {t} fehlgeschlagen": "{n} · {t} में से {f} विफल",
- "{n} · {e}": "{n} · {e}"
+ "{n} · {e}": "{n} · {e}",
+ "RSS-Feeds": "RSS फ़ीड",
+ "Noch keine Artikel.": "अभी कोई लेख नहीं है।"
 }

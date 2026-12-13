@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import {
   ArrowsLeftRight,
   BellSimple,
+  Broadcast,
   Calculator,
   CalendarBlank,
   CheckCircle,
@@ -85,6 +86,7 @@ import { WallpapersView } from "../features/wallpapers/WallpapersView";
 import { Translate } from "../ui/iconset";
 import { TranslateView } from "../features/translate/TranslateView";
 import { Files } from "../ui/iconset";
+import { FeedsView } from "../fork/feeds/FeedsView";
 import { FilesView } from "../features/files/FilesView";
 import { pluginTab } from "../features/plugins/tabs";
 import { isMac, isLinux, noWinApis } from "../platform/native";
@@ -168,6 +170,7 @@ export const tabs: NotchTab[] = ([
   { id: "wallpapers", hue: "sky", label: "Hintergründe", icon: ImageSquare, size: { w: 620, h: 440 }, View: WallpapersView },
   { id: "translate", hue: "cyan", label: "Übersetzen", icon: Translate, size: { w: 640, h: 340 }, View: TranslateView },
   { id: "files", hue: "lime", label: "Dateien", icon: Files, size: { w: 580, h: 340 }, View: FilesView },
+  { id: "feeds", hue: "orange", label: "RSS-Feeds", icon: Broadcast, size: { w: 560, h: 340 }, View: FeedsView },
 ] satisfies NotchTab[]).filter((t) => (!noWinApis || !WINDOWS_ONLY.has(t.id) || (isLinux && LINUX_TOOLS.has(t.id))) && !(isLinux && NOT_ON_LINUX.has(t.id)));
 drop(tabs, (t) => OFF.tools.includes(t.id)); // What Holmlet leaves out (src/fork/disabled.ts): its settings, guarded by findTab, go too.
 
