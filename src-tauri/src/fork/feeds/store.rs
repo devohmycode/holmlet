@@ -12,7 +12,8 @@ use std::path::Path;
 
 use rusqlite::{params, Connection, OptionalExtension};
 
-use super::fetch::Feed;
+use super::fetch::{Feed, Fetch, Outcome, Validators};
+use super::schedule::Timing;
 
 /// Each migration takes the schema from its index to the next version.
 const MIGRATIONS: &[&str] = &[r#"
@@ -83,7 +84,23 @@ CREATE TRIGGER articles_text_change AFTER UPDATE OF title, author, text ON artic
     INSERT INTO articles_text (articles_text, rowid, title, author, text) VALUES ('delete', old.id, old.title, old.author, old.text);
     INSERT INTO articles_text (rowid, title, author, text) VALUES (new.id, new.title, new.author, new.text);
 END;
+"#,
+// The last try, failed or not, which the schedule counts from; fetched_at stays the last fetch that read the feed.
+r#"
+ALTER TABLE feeds ADD COLUMN tried_at INTEGER;
+UPDATE feeds SET tried_at = fetched_at;
 "#];
+
+/// What a fetch left for one feed, as the page is told.
+#[derive(Debug, Default, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Report {
+    pub feed: i64,
+    pub added: usize,
+    pub changed: usize,
+    /// The fetch's error, or `gone` for a feed suspended because the site says it no longer exists.
+    pub error: Option<String>,
+}
 
 /// What the purge keeps.
 #[derive(Debug, Clone, Copy)]
@@ -142,6 +159,71 @@ impl Store {
     /// Removes a feed with its articles.
     pub fn remove_feed(&self, feed: i64) -> rusqlite::Result<()> {
         self.db.execute("DELETE FROM feeds WHERE id = ?1", [feed]).map(|_| ())
+    }
+
+    /// What the schedule needs of every feed.
+    pub fn timings(&self) -> rusqlite::Result<Vec<Timing>> {
+        let mut rows = self.db.prepare_cached("SELECT id, interval, ttl, max_age, tried_at, failures, suspended FROM feeds")?;
+        let timings = rows
+            .query_map([], |r| {
+                Ok(Timing {
+                    feed: r.get(0)?,
+                    interval: r.get(1)?,
+                    ttl: r.get(2)?,
+                    max_age: r.get(3)?,
+                    tried_at: r.get(4)?,
+                    failures: r.get(5)?,
+                    suspended: r.get(6)?,
+                })
+            })?
+            .collect();
+        timings
+    }
+
+    /// What a fetch of the feed sends: its address and what its last copy came with.
+    pub fn request(&self, feed: i64) -> rusqlite::Result<Option<(String, Validators)>> {
+        self.db
+            .query_row("SELECT address, etag, modified FROM feeds WHERE id = ?1", [feed], |r| {
+                Ok((r.get(0)?, Validators { etag: r.get(1)?, modified: r.get(2)? }))
+            })
+            .optional()
+    }
+
+    /// Keeps the result of a fetch of the feed, tried at `now`: its articles and what to send next time, or its error. A feed
+    /// moved for good takes its new address, unless another feed already has it; a feed gone for good is suspended.
+    pub fn record(&mut self, feed: i64, result: Result<Fetch, String>, now: i64) -> rusqlite::Result<Report> {
+        let mut report = Report { feed, ..Report::default() };
+        let fetch = match result {
+            Ok(fetch) => fetch,
+            Err(error) => {
+                self.db.execute("UPDATE feeds SET tried_at = ?2, error = ?3, failures = failures + 1 WHERE id = ?1", params![feed, now, error])?;
+                report.error = Some(error);
+                return Ok(report);
+            }
+        };
+        if let Some(address) = &fetch.moved_to {
+            self.db.execute("UPDATE OR IGNORE feeds SET address = ?2 WHERE id = ?1", params![feed, address])?;
+        }
+        match &fetch.outcome {
+            Outcome::Gone => {
+                self.db.execute("UPDATE feeds SET tried_at = ?2, error = 'gone', suspended = 1 WHERE id = ?1", params![feed, now])?;
+                report.error = Some("gone".into());
+                return Ok(report);
+            }
+            Outcome::NotModified => {
+                self.db.execute("UPDATE feeds SET fetched_at = ?2 WHERE id = ?1", params![feed, now])?;
+            }
+            Outcome::Fetched(fetched) => {
+                let saved = self.save(feed, fetched, now)?;
+                (report.added, report.changed) = (saved.added, saved.changed);
+            }
+        }
+        self.db.execute(
+            "UPDATE feeds SET tried_at = ?2, etag = ?3, modified = ?4, max_age = ?5, error = NULL, failures = 0, suspended = 0
+             WHERE id = ?1",
+            params![feed, now, fetch.validators.etag, fetch.validators.modified, fetch.max_age.map(|s| s as i64)],
+        )?;
+        Ok(report)
     }
 
     /// Keeps what a fetch brought: the feed's title, site, icon and ttl, and its articles.
