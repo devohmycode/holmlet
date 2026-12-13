@@ -18,6 +18,9 @@ pub mod reader;
 mod test_server;
 
 #[cfg(test)]
+mod real;
+
+#[cfg(test)]
 mod tests {
     #[test]
     fn every_format_reads() {

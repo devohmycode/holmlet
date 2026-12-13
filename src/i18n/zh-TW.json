@@ -2718,5 +2718,8 @@
  "Zur Artikelliste": "返回文章清單",
  "Externe Bilder blockiert": "已封鎖遠端圖片",
  "Anhang": "附件",
- "Artikel konnte nicht geladen werden.": "無法載入文章。"
+ "Artikel konnte nicht geladen werden.": "無法載入文章。",
+ "Die Website bremst gerade die Abrufe. Später erneut versuchen.": "該網站正在限制請求。請稍後再試。",
+ "Die Website verweigert den Zugriff.": "該網站拒絕存取。",
+ "Der Feed ist zu groß.": "訂閱源過大。"
 }

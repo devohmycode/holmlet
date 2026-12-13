@@ -6,6 +6,7 @@ import { locale, t } from "../../i18n";
 import { feeds } from "../../platform/services";
 import { Button, Group, Row, Select, Switch, TextField } from "../../ui/controls";
 import type { Candidate, Feed, Folder } from "./service";
+import { errorKey } from "./errors";
 
 const NONE = "none";
 const INTERVALS = [15, 30, 60, 180, 360, 1440];
@@ -25,8 +26,7 @@ function ago(seconds: number): string {
 }
 
 function errorText(code: string): string {
-  if (code === "offline") return t("Offline");
-  return t("Kein Feed unter dieser Adresse.");
+  return t(errorKey(code));
 }
 
 export function FeedsSettings() {

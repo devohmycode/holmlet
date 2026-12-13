@@ -2719,5 +2719,8 @@
  "Zur Artikelliste": "Volver a los artículos",
  "Externe Bilder blockiert": "Imágenes externas bloqueadas",
  "Anhang": "Adjunto",
- "Artikel konnte nicht geladen werden.": "No se pudo cargar el artículo."
+ "Artikel konnte nicht geladen werden.": "No se pudo cargar el artículo.",
+ "Die Website bremst gerade die Abrufe. Später erneut versuchen.": "El sitio está frenando las solicitudes. Inténtalo más tarde.",
+ "Die Website verweigert den Zugriff.": "El sitio deniega el acceso.",
+ "Der Feed ist zu groß.": "El feed es demasiado grande."
 }

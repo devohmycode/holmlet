@@ -2719,5 +2719,8 @@
  "Zur Artikelliste": "العودة إلى قائمة المقالات",
  "Externe Bilder blockiert": "الصور الخارجية محظورة",
  "Anhang": "مرفق",
- "Artikel konnte nicht geladen werden.": "تعذّر تحميل المقال."
+ "Artikel konnte nicht geladen werden.": "تعذّر تحميل المقال.",
+ "Die Website bremst gerade die Abrufe. Später erneut versuchen.": "الموقع يبطئ الجلب حاليًا. حاول لاحقًا.",
+ "Die Website verweigert den Zugriff.": "الموقع يرفض الوصول.",
+ "Der Feed ist zu groß.": "الخلاصة كبيرة جدًا."
 }
