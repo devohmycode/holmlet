@@ -2,7 +2,7 @@
 // answer comes back as one of the search's actions. Only when the row is chosen; never more than the sentence and the catalog.
 
 import { t, tBackend } from "../../../i18n";
-import { BAR_PART_IDS as PART_IDS } from "../../../notch/row/parts";
+import { PART_IDS } from "../../../notch/row/parts";
 import { secrets } from "../../../platform/services";
 import { settings } from "../../../settings/store";
 import { providerInfo, streamChat } from "../../ask/providers";

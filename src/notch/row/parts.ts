@@ -4,8 +4,6 @@ import { rowOptions, type FeedRowOptions } from "../../fork/feeds/rowModel.ts";
 
 export const PART_IDS = ["timer", "discord", "rings", "title", "readings", "equalizer", "clock", "github", "leetcode", "calendar", "script", "downloads", "weather", "disk", "processes", "battery", "mic", "stopwatch", "todo", "note", "progress", "date", "world", "currency", "crypto", "temps", "bluetooth", "keepawake", "unread", "screentime", "timeline", "wallpaper", "revenue", "cloudflare", "screens", "feeds"] as const;
 export type PartId = (typeof PART_IDS)[number];
-/** Row-only parts have a tool button on the bar, not a widget. */
-export const BAR_PART_IDS: readonly PartId[] = PART_IDS.filter((id) => id !== "feeds");
 /** Widgets of Crest's bar alone: the closed row draws nothing for them, and its settings do not list them. */
 export const BAR_ONLY: readonly PartId[] = ["disk", "processes", "battery", "mic", "stopwatch", "todo", "note", "progress", "date", "world", "currency", "crypto", "temps", "keepawake", "unread", "wallpaper", "revenue", "cloudflare", "screens"];
 /** Readings of the closed row; net, power, battery and temp are opt-in. */

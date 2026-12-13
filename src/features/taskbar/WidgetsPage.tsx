@@ -5,7 +5,7 @@ import { t } from "../../i18n";
 import { fontEpoch } from "../../notch/row/measure";
 import { nav } from "../../notch/nav";
 import { secrets } from "../../platform/services";
-import { BAR_PART_IDS as PART_IDS, type PartId } from "../../notch/row/parts";
+import { PART_IDS, type PartId } from "../../notch/row/parts";
 import { partInfo } from "../../notch/row/partInfo";
 import { settings, type Settings } from "../../settings/store";
 import type { RowSymbol } from "../../ui/materialNames";

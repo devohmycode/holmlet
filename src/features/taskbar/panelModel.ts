@@ -45,6 +45,7 @@ export const BAR_TOOLS: readonly string[] = ["media", "timer", "usage", "system"
  */
 export const PANEL_TOOLS: readonly string[] = [
   ...BAR_TOOLS,
+  "feeds",
   ...["notes", "todos", "water", "scratchpad", "habits", "clocks", "convert"],
   ...["trading", "calc", "agents", "colour", "camera", "clipboard", "ask", "launcher", "recorder", "wallpapers"],
 ];

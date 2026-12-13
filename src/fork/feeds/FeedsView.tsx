@@ -5,6 +5,7 @@ import { Segmented, Select } from "../../ui/controls";
 import { ArrowClockwise, ArrowSquareOut, Check, Checks, Star } from "../../ui/iconset";
 import { byDay, dayOf, keyMove, merge, nextCursor, type Article, type Cursor, type Query } from "./list";
 import { highlights, searchTerms } from "./search";
+import { barRequest } from "./barRequest";
 import { ArticleReader } from "./ArticleReader";
 import type { Feed, Folder, FullArticle } from "./service";
 
@@ -27,7 +28,9 @@ export function FeedsView() {
   const [cursor, setCursor] = useState<Cursor | null>(null);
   const [loadedAt, setLoadedAt] = useState(now);
   const [selected, setSelected] = useState(-1);
-  const [reading, setReading] = useState<number | null>(null);
+  const request = barRequest.use();
+  const [reading, setReading] = useState(request.article);
+  useEffect(() => setReading(request.article), [request]);
   const [fresh, setFresh] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const loading = useRef(false);

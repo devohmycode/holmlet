@@ -47,6 +47,7 @@ import { clockPart, timePart } from "./TimeFaces";
 import { RING_FACE, TimerRing } from "./TimerRing";
 import { unreadPart } from "./UnreadFaces";
 import { useWall, wallpaperPart } from "./WallpaperFace";
+import { feedsPart, clickedArticle } from "../../../fork/feeds/BarFace";
 import { screensPart } from "../../../fork/screens/BarFace";
 import { WEATHER_ICON, WeatherCondition, WeatherHours, WeatherIcon, conditionWidth, hoursWidth, weatherPart } from "./WeatherFaces";
 
@@ -105,7 +106,7 @@ const inRow = (gap: number, widths: number[], nodes: ReactNode[]): Body => ({
 function part(id: PartId, ctx: WidgetContext): Body | null {
   const { feed: f, paused, hovered, clock, h12, titleLoop, timerRunning, timerDuration, variants, zones, at, sample } = ctx;
   switch (id) {
-    case "feeds": return null;
+    case "feeds": return feedsPart(ctx);
     case "clock": {
       const v = variantOf(variants, "clock"), zone = zones[0];
       if (v === "analog") return { node: <BarAnalog h12={h12} paused={paused} at={at} />, width: ANALOG };
@@ -365,6 +366,7 @@ export function WidgetItem({ id, item, paused, onClick, onContextMenu, onPointer
       width={widgetWidth(width, k, pill?.pad ?? null)}
       describedBy={desc}
       onClick={(e) => {
+        if (id === "feeds") return onClick(e, null, clickedArticle(e));
         // The pointer in the face's own px, from the 30 px cell as drawn: at zoom k, and in the panel above the bar at Crest's scale too.
         // None by keyboard or while the icon shows.
         const cell = document.getElementById(desc), r = cell?.getBoundingClientRect();

@@ -6,7 +6,7 @@ import { fileSearch, launcher, type FoundFile } from "../../../platform/services
 import { fetchRates } from "../../../platform/portfolio";
 import { noWinApis } from "../../../platform/native";
 import { settings, updateSettings } from "../../../settings/store";
-import { BAR_PART_IDS as PART_IDS, type PartId } from "../../../notch/row/parts";
+import { PART_IDS, type PartId } from "../../../notch/row/parts";
 import { partInfo } from "../../../notch/row/partInfo";
 import { allZones } from "../../clocks/zones";
 import { convertMoney } from "../../convert/fx";

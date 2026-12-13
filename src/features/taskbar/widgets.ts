@@ -1,7 +1,7 @@
 // The closed notch's parts as widgets of Crest's bar, and the buttons that open a tool: which items are widgets, what a click on one
 // opens, their size, and adding or removing one. Pure, so the rules are tested without the app around them.
 
-import { BAR_PART_IDS as PART_IDS, partTool, type PartId } from "../../notch/row/parts.ts";
+import { PART_IDS, partTool, type PartId } from "../../notch/row/parts.ts";
 import { ICON, SYS_IDS, TASKBAR_DEFAULTS, TOOL_BUTTONS, WIDGET_VARIANTS, fitIcon, isObj, variantOf, type BarItem, type SysId, type SysItem, type TaskbarSettings, type ToolItem, type WidgetVariants, type Zone } from "./model.ts";
 import { opensInBar } from "./panelModel.ts";
 import type { BarLook } from "./look.ts";

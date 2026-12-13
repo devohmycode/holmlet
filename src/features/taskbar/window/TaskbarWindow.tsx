@@ -69,6 +69,7 @@ import { useAppFit } from "./useAppFit";
 import { useAutoHide } from "./useAutoHide";
 import { WidgetItem } from "./Widget";
 import { WidgetMenu } from "./WidgetMenu";
+import { openFeedsPanel } from "../../../fork/feeds/BarFace";
 import { openScreensPanel } from "../../../fork/screens/BarFace";
 
 /** Room between the bar and a menu above it, CSS px, as between a button and its name. */
@@ -572,6 +573,7 @@ export function TaskbarWindow() {
     } else if (key || id === "mic") return runFaceKey(key ?? "mic", (text) => setError({ key: id, text }));
     if (id === "stopwatch") return stopwatchActions.toggle();
     if (id === "keepawake") return awakeOn(awake.get(), Date.now()) ? stopAwake() : startAwake(null);
+    if (id === "feeds") return openFeedsPanel(slot, spanOf(button));
     if (id === "screens") return openScreensPanel();
     // Revenue and Cloudflare open their dashboards in the browser; Cloudflare's only once a zone is picked.
     if (id === "revenue") return openStripeDashboard();

@@ -3,7 +3,7 @@
 // settings, the closed row, the bar, its search and the first-run presets, no longer sees it.
 
 import { TOOL_IDS } from "../settings/tools.ts";
-import { BAR_PART_IDS, CLOSED_DEFAULTS, PART_IDS } from "../notch/row/parts.ts";
+import { CLOSED_DEFAULTS, PART_IDS } from "../notch/row/parts.ts";
 import { PRESETS } from "../features/setup/presets.ts";
 
 export interface LeftOut {
@@ -45,7 +45,6 @@ export function leaveOut(off: LeftOut): void {
   const tool = (id: string) => off.tools.includes(id), part = (id: string) => off.parts.includes(id);
   drop(TOOL_IDS, tool);
   drop(PART_IDS, part);
-  drop(BAR_PART_IDS, part);
   drop(CLOSED_DEFAULTS.order, part);
   for (const id of off.parts) delete (CLOSED_DEFAULTS.parts as Record<string, boolean>)[id];
   for (const p of Object.values(PRESETS)) {

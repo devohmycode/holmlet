@@ -13,6 +13,10 @@ export function unreadCount(feeds: { folder?: number | null; unread: number }[],
   return feeds.reduce((sum, f) => sum + (!folders.length || (f.folder != null && folders.includes(f.folder)) ? f.unread : 0), 0);
 }
 
+export function headlines<T extends { at: number; id: number }>(articles: T[]): T[] {
+  return articles.sort((a, b) => b.at - a.at || b.id - a.id).slice(0, 2);
+}
+
 export function newest<T extends { at: number; id: number }>(articles: T[]): T | undefined {
-  return articles.sort((a, b) => b.at - a.at || b.id - a.id)[0];
+  return headlines(articles)[0];
 }

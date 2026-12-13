@@ -5,6 +5,7 @@ import { measureText } from "../../notch/row/measure";
 import { settings, updateSettings } from "../../settings/store";
 import { Group, Row, Segmented, Switch } from "../../ui/controls";
 import { Broadcast } from "../../ui/iconset";
+import { watchFeeds } from "./watch";
 import { feeds, type Folder } from "./service";
 import { newest, unreadCount, type FeedRowOptions } from "./rowModel";
 
@@ -22,16 +23,7 @@ export function useFeedPart(enabled: boolean, options: FeedRowOptions) {
   useEffect(() => {
     setText("");
     if (!enabled) return;
-    let version = 0;
-    const refresh = () => {
-      const current = ++version;
-      void caption(options).then((value) => { if (current === version) setText(value); }).catch(() => {});
-    };
-    const stop = feeds.onUpdated(refresh);
-    const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("holmlet-feeds-changed");
-    if (channel) channel.onmessage = refresh;
-    refresh();
-    return () => { version++; stop(); channel?.close(); };
+    return watchFeeds(() => caption(options), setText);
   }, [enabled, options]);
 
   if (!enabled || !text) return null;
@@ -57,21 +49,25 @@ export function FeedPartSettings({ folders }: { folders: Folder[] }) {
   }));
   const selected = options.folders.filter((id) => folders.some((f) => f.id === id));
   return (
-    <Group title={t("Geschlossene Leiste")}>
-      <Row label={t("RSS-Feeds")}>
-        <Switch label={t("RSS-Feeds")} checked={enabled} onChange={(feeds) => updateSettings(({ closed }) => ({
-          closed: { ...closed, parts: { ...closed.parts, feeds } },
-        }))} />
-      </Row>
-      {enabled && <>
-        <Row label={t("Anzeigen")}>
-          <Segmented id="feed-row-mode" label={t("Anzeigen")} size="sm" value={options.latest ? "latest" : "count"}
-            options={[{ value: "count", label: t("Ungelesene Artikel") }, { value: "latest", label: t("Neuester Artikel") }]}
-            onChange={(value) => change({ latest: value === "latest" })} />
+    <>
+      <Group title={t("Geschlossene Leiste")}>
+        <Row label={t("RSS-Feeds")}>
+          <Switch label={t("RSS-Feeds")} checked={enabled} onChange={(feeds) => updateSettings(({ closed }) => ({
+            closed: { ...closed, parts: { ...closed.parts, feeds } },
+          }))} />
         </Row>
-        {folders.length > 0 && <Row label={t("Alle Feeds")}>
+        {enabled && (
+          <Row label={t("Anzeigen")}>
+            <Segmented id="feed-row-mode" label={t("Anzeigen")} size="sm" value={options.latest ? "latest" : "count"}
+              options={[{ value: "count", label: t("Ungelesene Artikel") }, { value: "latest", label: t("Neuester Artikel") }]}
+              onChange={(value) => change({ latest: value === "latest" })} />
+          </Row>
+        )}
+      </Group>
+      {folders.length > 0 && <Group title={`${t("Geschlossene Leiste")} · ${t("Taskleiste")}`}>
+        <Row label={t("Alle Feeds")}>
           <Switch label={t("Alle Feeds")} checked={!selected.length} onChange={(all) => change({ folders: all ? [] : [folders[0].id] })} />
-        </Row>}
+        </Row>
         {folders.map((folder) => (
           <Row key={folder.id} label={folder.name}>
             <Switch label={folder.name} checked={selected.includes(folder.id)} onChange={(on) => change({
@@ -79,7 +75,7 @@ export function FeedPartSettings({ folders }: { folders: Folder[] }) {
             })} />
           </Row>
         ))}
-      </>}
-    </Group>
+      </Group>}
+    </>
   );
 }

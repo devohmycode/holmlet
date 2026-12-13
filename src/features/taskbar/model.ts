@@ -2,7 +2,7 @@
 // tested without the app around them.
 
 import { normalizeFavorites, type Favorite } from "../launcher/apps.ts";
-import { BAR_PART_IDS as PART_IDS, partTool, type PartId } from "../../notch/row/parts.ts";
+import { PART_IDS, partTool, type PartId } from "../../notch/row/parts.ts";
 import { TOOL_IDS } from "../../settings/tools.ts";
 import { folderKey, normalizeFolders, type Folder } from "./folderModel.ts";
 import { dropSlot } from "./panelModel.ts";
