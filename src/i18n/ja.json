@@ -2715,5 +2715,9 @@
  "Gibt es nicht mehr": "存在しません",
  "{n} Feeds hinzugefügt.": "{n} 件のフィードを追加しました。",
  "Abonnements als OPML": "OPML での購読",
- "Keine neuen Feeds in der Datei.": "ファイルに新しいフィードはありません。"
+ "Keine neuen Feeds in der Datei.": "ファイルに新しいフィードはありません。",
+ "Zur Artikelliste": "記事一覧に戻る",
+ "Externe Bilder blockiert": "外部画像をブロックしました",
+ "Anhang": "添付ファイル",
+ "Artikel konnte nicht geladen werden.": "記事を読み込めませんでした。"
 }

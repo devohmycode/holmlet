@@ -14,7 +14,7 @@ use super::worker;
 static PAGE: OnceLock<Mutex<Option<Store>>> = OnceLock::new();
 
 /// Runs `f` on the page's connection; `None` when the reader has no database yet.
-fn with<T>(app: &AppHandle, f: impl FnOnce(&mut Store) -> rusqlite::Result<T>) -> Result<Option<T>, String> {
+pub(super) fn with<T>(app: &AppHandle, f: impl FnOnce(&mut Store) -> rusqlite::Result<T>) -> Result<Option<T>, String> {
     let mut slot = PAGE.get_or_init(|| Mutex::new(None)).lock().map_err(|_| "failed".to_string())?;
     if slot.is_none() {
         let path = worker::database(app).ok_or("app-data")?;

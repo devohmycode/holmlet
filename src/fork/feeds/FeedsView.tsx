@@ -4,7 +4,8 @@ import { feeds } from "../../platform/services";
 import { Segmented, Select } from "../../ui/controls";
 import { ArrowClockwise, ArrowSquareOut, Check, Checks, Star } from "../../ui/iconset";
 import { byDay, dayOf, keyMove, merge, nextCursor, type Article, type Cursor, type Query } from "./list";
-import type { Feed, Folder } from "./service";
+import { ArticleReader } from "./ArticleReader";
+import type { Feed, Folder, FullArticle } from "./service";
 
 const PAGE = 60;
 type Filter = "all" | "unread" | "starred";
@@ -25,6 +26,7 @@ export function FeedsView() {
   const [cursor, setCursor] = useState<Cursor | null>(null);
   const [loadedAt, setLoadedAt] = useState(now);
   const [selected, setSelected] = useState(-1);
+  const [reading, setReading] = useState<number | null>(null);
   const [fresh, setFresh] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const loading = useRef(false);
@@ -32,6 +34,15 @@ export function FeedsView() {
   const query = useMemo((): Query => ({ ...scopeOf(scope), unread: filter === "unread", starred: filter === "starred", limit: PAGE }), [scope, filter]);
 
   const loadSources = useCallback(() => void feeds.list().then(setSources), []);
+
+  const onRead = useCallback((item: FullArticle) => {
+    setArticles((list) => list?.map((a) => a.id === item.id ? { ...a, read: true, starred: item.starred } : a) ?? null);
+    loadSources();
+  }, [loadSources]);
+  const back = useCallback(() => {
+    setReading(null);
+    requestAnimationFrame(() => listRef.current?.focus({ preventScroll: true }));
+  }, []);
 
   const reload = useCallback(() => {
     loading.current = true;
@@ -53,13 +64,13 @@ export function FeedsView() {
     loadSources();
     const added = reports.reduce((n, r) => n + r.added, 0);
     if (!added) return;
-    if ((listRef.current?.scrollTop ?? 0) < 40) {
+    if (reading === null && (listRef.current?.scrollTop ?? 0) < 40) {
       feeds.articles(query).then((page) => {
         setArticles((list) => (list ? merge(list, page) : page));
         setLoadedAt(now());
       });
     } else setFresh((n) => n + added);
-  }), [loadSources, query]);
+  }), [loadSources, query, reading]);
 
   // The next page, once the end of the list is less than 400 px away.
   const more = () => {
@@ -93,6 +104,7 @@ export function FeedsView() {
   };
 
   const onKey = (e: KeyboardEvent) => {
+    if (e.target !== e.currentTarget) return;
     const move = keyMove(e.key);
     if (!move || !articles?.length || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
@@ -104,7 +116,8 @@ export function FeedsView() {
     }
     const a = articles[selected];
     if (!a) return;
-    if (move === "open") open(a);
+    if (move === "open") setReading(a.id);
+    else if (move === "browser") open(a);
     else if (move === "read") toggleRead(a);
     else toggleStar(a);
   };
@@ -120,8 +133,8 @@ export function FeedsView() {
   const dayName = (day: number, at: number) => (day === today ? t("Heute") : day === today - 1 ? t("Gestern") : longDay.format(at * 1000));
 
   let index = -1;
-  return (
-    <div className="flex h-full flex-col">
+  const list = (
+    <div inert={reading !== null} className={`flex h-full flex-col ${reading !== null ? "invisible" : ""}`}>
       <div className="flex shrink-0 items-center gap-2 px-2 pb-1.5">
         <Select value={scope} options={scopes} onChange={setScope} width="11rem" />
         <Segmented id="feeds-filter" size="sm" label={t("Anzeigen")} value={filter} onChange={setFilter}
@@ -154,8 +167,8 @@ export function FeedsView() {
                   const i = index;
                   const name = names.get(a.feed) ?? "";
                   return (
-                    <li key={a.id} data-index={i} onClick={() => setSelected(i)} onDoubleClick={() => open(a)}
-                      className={`group flex gap-2 rounded-md px-1 py-2 ${i === selected ? "bg-fill-1" : ""}`}
+                    <li key={a.id} data-index={i} onClick={() => { setSelected(i); setReading(a.id); }}
+                      className={`group flex cursor-pointer gap-2 rounded-md hover:bg-fill-1 px-1 py-2 ${i === selected ? "bg-fill-1" : ""}`}
                       style={{ contentVisibility: "auto", containIntrinsicSize: "auto 60px" }}>
                       <span aria-hidden className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md text-[11px] font-bold text-white"
                         style={{ background: `hsl(${(a.feed * 67) % 360} 55% 45%)` }}>
@@ -172,7 +185,7 @@ export function FeedsView() {
                         </h3>
                         {a.preview && <p dir="auto" className="line-clamp-2 text-caption text-label-2">{a.preview}</p>}
                       </div>
-                      <div className={`flex shrink-0 flex-col gap-0.5 ${a.starred ? "" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}`}>
+                      <div onClick={(e) => e.stopPropagation()} className={`flex shrink-0 flex-col gap-0.5 ${a.starred ? "" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}`}>
                         <button type="button" className="rounded p-0.5 text-label-2 hover:bg-fill-1" onClick={() => toggleStar(a)}
                           title={a.starred ? t("Stern entfernen") : t("Mit Stern markieren")} aria-label={a.starred ? t("Stern entfernen") : t("Mit Stern markieren")}>
                           <Star size={13} weight={a.starred ? "fill" : "bold"} className={a.starred ? "text-yellow" : ""} />
@@ -196,6 +209,14 @@ export function FeedsView() {
           ))
         )}
       </div>
+    </div>
+  );
+
+  return (
+    <div className="relative h-full">
+      {list}
+      {reading !== null && <ArticleReader key={reading} id={reading} onBack={back} onRead={onRead}
+        onStar={(starred) => { update(reading, { starred }); void feeds.star(reading, starred); }} />}
     </div>
   );
 }

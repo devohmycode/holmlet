@@ -2715,5 +2715,9 @@
  "Gibt es nicht mehr": "Больше не существует",
  "{n} Feeds hinzugefügt.": "Добавлено лент: {n}.",
  "Abonnements als OPML": "Подписки в OPML",
- "Keine neuen Feeds in der Datei.": "В файле нет новых лент."
+ "Keine neuen Feeds in der Datei.": "В файле нет новых лент.",
+ "Zur Artikelliste": "К списку статей",
+ "Externe Bilder blockiert": "Внешние изображения заблокированы",
+ "Anhang": "Вложение",
+ "Artikel konnte nicht geladen werden.": "Не удалось загрузить статью."
 }

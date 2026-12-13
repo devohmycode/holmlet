@@ -2715,5 +2715,9 @@
  "Gibt es nicht mehr": "Non esiste più",
  "{n} Feeds hinzugefügt.": "{n} feed aggiunti.",
  "Abonnements als OPML": "Iscrizioni in OPML",
- "Keine neuen Feeds in der Datei.": "Nessun nuovo feed nel file."
+ "Keine neuen Feeds in der Datei.": "Nessun nuovo feed nel file.",
+ "Zur Artikelliste": "Torna agli articoli",
+ "Externe Bilder blockiert": "Immagini remote bloccate",
+ "Anhang": "Allegato",
+ "Artikel konnte nicht geladen werden.": "Impossibile caricare l’articolo."
 }

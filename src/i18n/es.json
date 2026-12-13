@@ -2715,5 +2715,9 @@
  "Gibt es nicht mehr": "Ya no existe",
  "{n} Feeds hinzugefügt.": "{n} feeds añadidos.",
  "Abonnements als OPML": "Suscripciones en OPML",
- "Keine neuen Feeds in der Datei.": "No hay feeds nuevos en el archivo."
+ "Keine neuen Feeds in der Datei.": "No hay feeds nuevos en el archivo.",
+ "Zur Artikelliste": "Volver a los artículos",
+ "Externe Bilder blockiert": "Imágenes externas bloqueadas",
+ "Anhang": "Adjunto",
+ "Artikel konnte nicht geladen werden.": "No se pudo cargar el artículo."
 }

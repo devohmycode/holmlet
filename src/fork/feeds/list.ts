@@ -73,9 +73,9 @@ export function merge(list: Article[], fresh: Article[]): Article[] {
   return [...added, ...list.map((a) => updated.get(a.id) ?? a)].sort((x, y) => y.at - x.at || y.id - x.id);
 }
 
-export type Move = "next" | "previous" | "open" | "read" | "star";
+export type Move = "next" | "previous" | "open" | "browser" | "read" | "star";
 
-/** What a key does in the list: j and k (and the arrows) move, Enter and o open, m marks read or unread, s stars. */
+/** What a key does in the list: j and k (and the arrows) move, Enter reads here, o opens in the browser, m marks read or unread, s stars. */
 export function keyMove(key: string): Move | null {
   switch (key) {
     case "j":
@@ -85,8 +85,9 @@ export function keyMove(key: string): Move | null {
     case "ArrowUp":
       return "previous";
     case "Enter":
-    case "o":
       return "open";
+    case "o":
+      return "browser";
     case "m":
       return "read";
     case "s":

@@ -2715,5 +2715,9 @@
  "Gibt es nicht mehr": "अब मौजूद नहीं",
  "{n} Feeds hinzugefügt.": "{n} फ़ीड जोड़ी गईं।",
  "Abonnements als OPML": "OPML के रूप में सदस्यताएँ",
- "Keine neuen Feeds in der Datei.": "फ़ाइल में कोई नई फ़ीड नहीं।"
+ "Keine neuen Feeds in der Datei.": "फ़ाइल में कोई नई फ़ीड नहीं।",
+ "Zur Artikelliste": "लेखों की सूची पर वापस जाएँ",
+ "Externe Bilder blockiert": "बाहरी चित्र ब्लॉक किए गए हैं",
+ "Anhang": "अटैचमेंट",
+ "Artikel konnte nicht geladen werden.": "लेख लोड नहीं हो सका।"
 }

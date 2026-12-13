@@ -2715,5 +2715,9 @@
  "Gibt es nicht mehr": "No longer exists",
  "{n} Feeds hinzugefügt.": "{n} feeds added.",
  "Abonnements als OPML": "Subscriptions as OPML",
- "Keine neuen Feeds in der Datei.": "No new feeds in the file."
+ "Keine neuen Feeds in der Datei.": "No new feeds in the file.",
+ "Zur Artikelliste": "Back to articles",
+ "Externe Bilder blockiert": "Remote images blocked",
+ "Anhang": "Attachment",
+ "Artikel konnte nicht geladen werden.": "Could not load the article."
 }

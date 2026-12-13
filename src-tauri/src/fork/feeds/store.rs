@@ -614,3 +614,25 @@ impl Store {
         rows.collect()
     }
 }
+
+impl Store {
+    /// Read the body only on demand. Fetching an image later must not undo a mark as unread.
+    pub(super) fn read_article(&self, article: i64, mark_read: bool) -> rusqlite::Result<super::reader::Article> {
+        let item = self.db.query_row(
+            "SELECT a.id, a.feed, a.title, a.author, coalesce(a.published, a.first_seen), a.link, f.site, coalesce(f.name, f.title),
+                    coalesce(nullif(a.content, ''), a.summary, ''), a.attachments, a.starred, f.images
+             FROM articles a JOIN feeds f ON f.id = a.feed WHERE a.id = ?1",
+            [article],
+            |row| Ok(super::reader::Article {
+                id: row.get(0)?, feed: row.get(1)?, title: row.get(2)?, author: row.get(3)?, at: row.get(4)?,
+                link: row.get(5)?, site: row.get(6)?, feed_title: row.get(7)?, content: row.get(8)?,
+                attachments: serde_json::from_str(&row.get::<_, String>(9)?).unwrap_or_default(),
+                starred: row.get(10)?, images: row.get(11)?,
+            }),
+        )?;
+        if mark_read {
+            self.set_read(article, true)?;
+        }
+        Ok(item)
+    }
+}

@@ -2715,5 +2715,9 @@
  "Gibt es nicht mehr": "已不存在",
  "{n} Feeds hinzugefügt.": "已添加 {n} 个订阅源。",
  "Abonnements als OPML": "以 OPML 保存的订阅",
- "Keine neuen Feeds in der Datei.": "文件中没有新的订阅源。"
+ "Keine neuen Feeds in der Datei.": "文件中没有新的订阅源。",
+ "Zur Artikelliste": "返回文章列表",
+ "Externe Bilder blockiert": "已屏蔽远程图片",
+ "Anhang": "附件",
+ "Artikel konnte nicht geladen werden.": "无法加载文章。"
 }

@@ -2715,5 +2715,9 @@
  "Gibt es nicht mehr": "N'existe plus",
  "{n} Feeds hinzugefügt.": "{n} flux ajoutés.",
  "Abonnements als OPML": "Abonnements en OPML",
- "Keine neuen Feeds in der Datei.": "Aucun nouveau flux dans le fichier."
+ "Keine neuen Feeds in der Datei.": "Aucun nouveau flux dans le fichier.",
+ "Zur Artikelliste": "Retour à la liste des articles",
+ "Externe Bilder blockiert": "Images distantes bloquées",
+ "Anhang": "Pièce jointe",
+ "Artikel konnte nicht geladen werden.": "Impossible de charger l’article."
 }

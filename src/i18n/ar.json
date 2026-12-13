@@ -2715,5 +2715,9 @@
  "Gibt es nicht mehr": "لم يعد موجودًا",
  "{n} Feeds hinzugefügt.": "أُضيفت {n} خلاصات.",
  "Abonnements als OPML": "الاشتراكات بصيغة OPML",
- "Keine neuen Feeds in der Datei.": "لا خلاصات جديدة في الملف."
+ "Keine neuen Feeds in der Datei.": "لا خلاصات جديدة في الملف.",
+ "Zur Artikelliste": "العودة إلى قائمة المقالات",
+ "Externe Bilder blockiert": "الصور الخارجية محظورة",
+ "Anhang": "مرفق",
+ "Artikel konnte nicht geladen werden.": "تعذّر تحميل المقال."
 }
