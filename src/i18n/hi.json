@@ -2698,5 +2698,22 @@
  "Im Browser öffnen": "ब्राउज़र में खोलें",
  "Alle als gelesen markieren": "सभी को पढ़ा हुआ चिह्नित करें",
  "{n} neue Artikel": "{n} नए लेख",
- "Nichts Ungelesenes.": "कुछ भी अपठित नहीं।"
+ "Nichts Ungelesenes.": "कुछ भी अपठित नहीं।",
+ "Abonnements": "सदस्यताएँ",
+ "Adresse einer Website oder eines Feeds": "किसी साइट या फ़ीड का पता",
+ "Kein Feed unter dieser Adresse.": "इस पते पर कोई फ़ीड नहीं।",
+ "Mehrere Feeds gefunden. Welcher?": "कई फ़ीड मिलीं। कौन-सी?",
+ "Ohne Ordner": "बिना फ़ोल्डर",
+ "Abbestellen": "सदस्यता छोड़ें",
+ "Noch keine Feeds.": "अभी कोई फ़ीड नहीं।",
+ "Alle {n} Min.": "हर {n} मिनट",
+ "Alle {n} Std.": "हर {n} घंटे",
+ "Abruf": "प्राप्ति",
+ "Bilder von außen zeigen": "बाहरी चित्र दिखाएँ",
+ "Zuletzt abgerufen: {t}": "अंतिम प्राप्ति: {t}",
+ "Noch nicht abgerufen": "अभी प्राप्त नहीं",
+ "Gibt es nicht mehr": "अब मौजूद नहीं",
+ "{n} Feeds hinzugefügt.": "{n} फ़ीड जोड़ी गईं।",
+ "Abonnements als OPML": "OPML के रूप में सदस्यताएँ",
+ "Keine neuen Feeds in der Datei.": "फ़ाइल में कोई नई फ़ीड नहीं।"
 }

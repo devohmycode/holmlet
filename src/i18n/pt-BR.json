@@ -2698,5 +2698,22 @@
  "Im Browser öffnen": "Abrir no navegador",
  "Alle als gelesen markieren": "Marcar tudo como lido",
  "{n} neue Artikel": "{n} novos artigos",
- "Nichts Ungelesenes.": "Nada por ler."
+ "Nichts Ungelesenes.": "Nada por ler.",
+ "Abonnements": "Assinaturas",
+ "Adresse einer Website oder eines Feeds": "Endereço de um site ou feed",
+ "Kein Feed unter dieser Adresse.": "Nenhum feed neste endereço.",
+ "Mehrere Feeds gefunden. Welcher?": "Vários feeds encontrados. Qual?",
+ "Ohne Ordner": "Sem pasta",
+ "Abbestellen": "Cancelar assinatura",
+ "Noch keine Feeds.": "Ainda não há feeds.",
+ "Alle {n} Min.": "A cada {n} min",
+ "Alle {n} Std.": "A cada {n} h",
+ "Abruf": "Atualização",
+ "Bilder von außen zeigen": "Mostrar imagens remotas",
+ "Zuletzt abgerufen: {t}": "Última atualização: {t}",
+ "Noch nicht abgerufen": "Ainda não atualizado",
+ "Gibt es nicht mehr": "Não existe mais",
+ "{n} Feeds hinzugefügt.": "{n} feeds adicionados.",
+ "Abonnements als OPML": "Assinaturas em OPML",
+ "Keine neuen Feeds in der Datei.": "Nenhum feed novo no arquivo."
 }

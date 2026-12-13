@@ -199,3 +199,31 @@ fn feeds_count_their_unread_and_mark_all_spares_what_came_later() {
     assert_eq!(store.feeds().unwrap()[0].unread, 1);
     assert_eq!(store.link(store.article(a, "3").unwrap().unwrap()).unwrap().as_deref(), Some("https://example.com/3"));
 }
+
+#[test]
+fn the_settings_rename_move_space_out_and_resume_a_feed() {
+    let mut store = Store::memory().unwrap();
+    let id = store.add_feed("https://example.com/feed", NOW).unwrap();
+    store.save(id, &feed(vec![entry("1", "One", Some(NOW))]), NOW).unwrap();
+    let news = store.add_folder(" News ").unwrap();
+    assert_eq!(store.add_folder("News").unwrap(), news, "a folder of that name already exists");
+    store.edit_feed(id, &Edit::Name(Some("  Mine ".into()))).unwrap();
+    store.edit_feed(id, &Edit::Folder(Some(news))).unwrap();
+    store.edit_feed(id, &Edit::Interval(Some(120))).unwrap();
+    store.edit_feed(id, &Edit::Images(true)).unwrap();
+    let row = store.feeds().unwrap().pop().unwrap();
+    assert_eq!((row.title.as_deref(), row.name.as_deref(), row.folder, row.interval, row.images), (Some("Mine"), Some("Mine"), Some(news), Some(120), true));
+    store.edit_feed(id, &Edit::Name(Some(" ".into()))).unwrap();
+    assert_eq!(store.feeds().unwrap()[0].title.as_deref(), Some("Blog"), "an empty name gives the feed's own title back");
+
+    store.record(id, Err("offline".into()), NOW).unwrap();
+    store.record(id, Ok(Fetch { outcome: Outcome::Gone, moved_to: None, validators: Validators::default(), max_age: None }), NOW).unwrap();
+    store.edit_feed(id, &Edit::Resume).unwrap();
+    let t = store.timings().unwrap().pop().unwrap();
+    assert!(!t.suspended && t.failures == 0 && t.tried_at.is_none(), "resumed and due at once");
+
+    store.rename_folder(news, "World").unwrap();
+    assert_eq!(store.folders().unwrap()[0].name, "World");
+    store.remove_folder(news).unwrap();
+    assert_eq!(store.feeds().unwrap()[0].folder, None, "its feeds stay, out of any folder");
+}
