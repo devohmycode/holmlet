@@ -2686,5 +2686,7 @@
  "{n} · {s} {p} %": "{n} · {s} {p} %",
  "{n} · nicht angewendet": "{n} · 未应用",
  "{n} · {f} von {t} fehlgeschlagen": "{n} · {t} 项中 {f} 项失败",
- "{n} · {e}": "{n} · {e}"
+ "{n} · {e}": "{n} · {e}",
+ "RSS-Feeds": "RSS 订阅",
+ "Noch keine Artikel.": "暂无文章。"
 }

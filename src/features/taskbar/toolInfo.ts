@@ -5,6 +5,7 @@
 import {
   ArrowsLeftRight,
   BellSimple,
+  Broadcast,
   Calculator,
   CalendarCheck,
   Camera,
@@ -67,5 +68,6 @@ export const toolInfo: Record<string, { label: string; icon: Icon; hue?: Hue }> 
   wallpapers: { label: "Hintergründe", icon: ImageSquare, hue: "sky" },
   translate: { label: "Übersetzen", icon: Translate, hue: "cyan" },
   files: { label: "Dateien", icon: Files, hue: "lime" },
+  feeds: { label: "RSS-Feeds", icon: Broadcast, hue: "orange" },
   find: { label: "Auf dem Bildschirm suchen", icon: MagnifyingGlass },
 };

@@ -2686,5 +2686,7 @@
  "{n} · {s} {p} %": "{n} · {s} {p} %",
  "{n} · nicht angewendet": "{n} · não aplicado",
  "{n} · {f} von {t} fehlgeschlagen": "{n} · {f} de {t} falharam",
- "{n} · {e}": "{n} · {e}"
+ "{n} · {e}": "{n} · {e}",
+ "RSS-Feeds": "Feeds RSS",
+ "Noch keine Artikel.": "Nenhum artigo ainda."
 }

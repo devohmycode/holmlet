@@ -1,3 +1,4 @@
+export { feeds } from "../fork/feeds/service";
 import { askNotch } from "../lib/tauriTransport";
 import { isNotchWindow, isTaskbarWindow } from "../lib/windowKind";
 import { invoke } from "@tauri-apps/api/core";

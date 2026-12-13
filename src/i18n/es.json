@@ -2686,5 +2686,7 @@
  "{n} · {s} {p} %": "{n} · {s} {p} %",
  "{n} · nicht angewendet": "{n} · sin aplicar",
  "{n} · {f} von {t} fehlgeschlagen": "{n} · {f} de {t} fallaron",
- "{n} · {e}": "{n} · {e}"
+ "{n} · {e}": "{n} · {e}",
+ "RSS-Feeds": "Fuentes RSS",
+ "Noch keine Artikel.": "Todavía no hay artículos."
 }

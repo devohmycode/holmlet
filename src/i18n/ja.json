@@ -2686,5 +2686,7 @@
  "{n} · {s} {p} %": "{n} · {s} {p} %",
  "{n} · nicht angewendet": "{n} · 適用されませんでした",
  "{n} · {f} von {t} fehlgeschlagen": "{n} · {t} 件中 {f} 件失敗",
- "{n} · {e}": "{n} · {e}"
+ "{n} · {e}": "{n} · {e}",
+ "RSS-Feeds": "RSSフィード",
+ "Noch keine Artikel.": "記事はまだありません。"
 }
