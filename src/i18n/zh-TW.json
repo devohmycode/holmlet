@@ -2725,5 +2725,7 @@
  "Artikel durchsuchen": "搜尋文章",
  "Geschlossene Leiste": "收合的瀏海",
  "Ungelesene Artikel": "未讀文章",
- "Neuester Artikel": "最新文章"
+ "Neuester Artikel": "最新文章",
+ "Schlüsselwörter im Titel": "標題關鍵字",
+ "Durch Kommas trennen. Treffer gelten für alle Feeds.": "以逗號分隔，適用於所有訂閱來源。"
 }

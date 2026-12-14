@@ -227,3 +227,38 @@ fn the_settings_rename_move_space_out_and_resume_a_feed() {
     store.remove_folder(news).unwrap();
     assert_eq!(store.feeds().unwrap()[0].folder, None, "its feeds stay, out of any folder");
 }
+
+#[test]
+fn notices_skip_the_initial_snapshot_and_group_only_new_rows_per_fetch() {
+    let mut store = Store::memory().unwrap();
+    let id = store.add_feed("https://a.example/feed", NOW).unwrap();
+    assert!(!store.feeds().unwrap()[0].notices);
+    store.edit_feed(id, &Edit::Notices(true)).unwrap();
+    assert!(store.feeds().unwrap()[0].notices);
+    let fetch = |entries| Ok(Fetch {
+        outcome: Outcome::Fetched(feed(entries)),
+        moved_to: None,
+        validators: Validators::default(),
+        max_age: None,
+    });
+    store.record(id, Err("offline".into()), NOW).unwrap();
+    let unchanged = Fetch { outcome: Outcome::NotModified, moved_to: None, validators: Validators::default(), max_age: None };
+    store.record(id, Ok(unchanged), NOW).unwrap();
+    let snapshot = (0..50).map(|i| entry(&i.to_string(), "News", None)).collect();
+    let initial = store.record(id, fetch(snapshot), NOW + 1).unwrap();
+    assert_eq!(initial.added, 50);
+    assert!(initial.arrivals.is_empty());
+    let batch = || vec![entry("0", "Revised", None), entry("b", "Second", Some(NOW)), entry("c", "Latest", None)];
+    let report = store.record(id, fetch(batch()), NOW + 2).unwrap();
+    assert_eq!((report.added, report.changed, report.arrivals.len()), (2, 1, 2));
+    assert_eq!(report.arrivals[1].id, store.article(id, "c").unwrap().unwrap());
+    assert_eq!(report.arrivals[1].at, NOW + 2);
+    assert_eq!(report.arrivals[0].at, NOW);
+    assert!(store.record(id, fetch(batch()), NOW + 3).unwrap().arrivals.is_empty());
+
+    let address = "https://b.example/rss";
+    let outline = super::super::opml::Outline { address: address.into(), title: None, folder: None };
+    store.import_opml(&[outline], NOW).unwrap();
+    let imported = store.feeds().unwrap().into_iter().find(|f| f.address == address).unwrap();
+    assert!(store.record(imported.id, fetch(batch()), NOW).unwrap().arrivals.is_empty());
+}

@@ -2726,5 +2726,7 @@
  "Artikel durchsuchen": "Rechercher dans les articles",
  "Geschlossene Leiste": "Encoche fermée",
  "Ungelesene Artikel": "Articles non lus",
- "Neuester Artikel": "Dernier article"
+ "Neuester Artikel": "Dernier article",
+ "Schlüsselwörter im Titel": "Mots-clés du titre",
+ "Durch Kommas trennen. Treffer gelten für alle Feeds.": "Séparez les mots-clés par des virgules. Ils s’appliquent à tous les flux."
 }

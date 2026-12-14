@@ -2726,5 +2726,7 @@
  "Artikel durchsuchen": "Search articles",
  "Geschlossene Leiste": "Closed notch",
  "Ungelesene Artikel": "Unread articles",
- "Neuester Artikel": "Latest article"
+ "Neuester Artikel": "Latest article",
+ "Schlüsselwörter im Titel": "Title keywords",
+ "Durch Kommas trennen. Treffer gelten für alle Feeds.": "Separate with commas. Matches apply to all feeds."
 }

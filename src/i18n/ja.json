@@ -2726,5 +2726,7 @@
  "Artikel durchsuchen": "記事を検索",
  "Geschlossene Leiste": "閉じたノッチ",
  "Ungelesene Artikel": "未読記事",
- "Neuester Artikel": "最新記事"
+ "Neuester Artikel": "最新記事",
+ "Schlüsselwörter im Titel": "タイトルのキーワード",
+ "Durch Kommas trennen. Treffer gelten für alle Feeds.": "カンマで区切ります。すべてのフィードが対象です。"
 }

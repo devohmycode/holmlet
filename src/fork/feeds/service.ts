@@ -1,6 +1,7 @@
 // The feed reader's commands and event (Rust: src-tauri/src/fork/feeds). In the browser and the demo, two sample feeds answer from
 // memory, paged and filtered as the database does (`page`), so the list can be designed and tried without the app.
 
+import type { Arrival } from "./noticeModel";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { isNative } from "../../platform/native";
@@ -34,6 +35,7 @@ export interface Feed {
   interval?: number | null;
   /** Its remote images are shown without asking. */
   images?: boolean;
+  notices?: boolean;
   /** The last fetch that read it, seconds since 1970. */
   fetchedAt?: number | null;
 }
@@ -55,11 +57,13 @@ export type Edit =
   | { kind: "name"; value: string | null }
   | { kind: "folder"; value: number | null }
   | { kind: "interval"; value: number | null }
+  | { kind: "notices"; value: boolean }
   | { kind: "images"; value: boolean }
   | { kind: "resume" };
 
 /** What a round of fetches left for one feed. */
 export interface Report {
+  arrivals?: Arrival[];
   feed: number;
   added: number;
   changed: number;
@@ -201,6 +205,7 @@ export const feeds = {
     if (edit.kind === "name") [f.name, f.title] = [edit.value?.trim() || null, edit.value?.trim() || f.address];
     else if (edit.kind === "folder") f.folder = edit.value;
     else if (edit.kind === "interval") f.interval = edit.value;
+    else if (edit.kind === "notices") f.notices = edit.value;
     else if (edit.kind === "images") f.images = edit.value;
     else [f.suspended, f.error] = [false, null];
     changed(null);

@@ -2726,5 +2726,7 @@
  "Artikel durchsuchen": "Поиск по статьям",
  "Geschlossene Leiste": "Закрытая панель",
  "Ungelesene Artikel": "Непрочитанные статьи",
- "Neuester Artikel": "Последняя статья"
+ "Neuester Artikel": "Последняя статья",
+ "Schlüsselwörter im Titel": "Ключевые слова в заголовке",
+ "Durch Kommas trennen. Treffer gelten für alle Feeds.": "Разделяйте слова запятыми. Поиск ведётся во всех лентах."
 }

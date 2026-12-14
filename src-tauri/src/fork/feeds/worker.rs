@@ -30,6 +30,8 @@ const GRACE: Duration = Duration::from_secs(20);
 const PURGE_EVERY: i64 = 6 * 3600;
 
 enum Ask {
+    /// Re-read the schedule after an import. New feeds are already due.
+    Wake,
     /// Fetch this feed now, or every feed.
     Refresh(Option<i64>),
 }
@@ -62,6 +64,11 @@ fn worker(app: &AppHandle) -> Result<UnboundedSender<Ask>, String> {
         .map_err(|_| "failed".to_string())?;
     *slot = Some(tx.clone());
     Ok(tx)
+}
+
+/// Wake a sleeping worker without forcing a second fetch of every imported feed.
+pub(super) fn wake(app: &AppHandle) -> Result<(), String> {
+    worker(app)?.send(Ask::Wake).map_err(|_| "failed".to_string())
 }
 
 /// Fetches the feed now, or every feed when none is given.
@@ -107,6 +114,7 @@ async fn serve(mut store: Store, client: reqwest::Client, mut rx: UnboundedRecei
         tokio::select! {
             ask = rx.recv() => match ask {
                 None => return,
+                Some(Ask::Wake) => continue,
                 Some(Ask::Refresh(feed)) => {
                     let feeds = match feed {
                         Some(feed) => vec![feed],

@@ -89,6 +89,9 @@ END;
 r#"
 ALTER TABLE feeds ADD COLUMN tried_at INTEGER;
 UPDATE feeds SET tried_at = fetched_at;
+"#,
+r#"
+ALTER TABLE feeds ADD COLUMN notices INTEGER NOT NULL DEFAULT 0;
 "#];
 
 /// A feed as the page lists it.
@@ -111,6 +114,7 @@ pub struct FeedRow {
     pub interval: Option<i64>,
     /// Its remote images are shown without asking.
     pub images: bool,
+    pub notices: bool,
     /// The last fetch that read it, seconds since 1970.
     pub fetched_at: Option<i64>,
 }
@@ -164,6 +168,7 @@ pub enum Edit {
     Folder(Option<i64>),
     Interval(Option<i64>),
     Images(bool),
+    Notices(bool),
     Resume,
 }
 
@@ -172,10 +177,21 @@ pub enum Edit {
 #[serde(rename_all = "camelCase")]
 pub struct Report {
     pub feed: i64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub arrivals: Vec<Arrival>,
     pub added: usize,
     pub changed: usize,
     /// The fetch's error, or `gone` for a feed suspended because the site says it no longer exists.
     pub error: Option<String>,
+}
+
+/// Only newly inserted rows after the initial snapshot. Never send article bodies to the windows.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Arrival {
+    pub id: i64,
+    pub at: i64,
+    pub title: Option<String>,
+    pub linked: bool,
 }
 
 /// What the purge keeps.
@@ -287,10 +303,10 @@ impl Store {
                 return Ok(report);
             }
             Outcome::NotModified => {
-                self.db.execute("UPDATE feeds SET fetched_at = ?2 WHERE id = ?1", params![feed, now])?;
+                self.db.execute("UPDATE feeds SET fetched_at = ?2 WHERE id = ?1 AND fetched_at IS NOT NULL", params![feed, now])?;
             }
             Outcome::Fetched(fetched) => {
-                let saved = self.save(feed, fetched, now)?;
+                let saved = self.save_into(feed, fetched, now, &mut report.arrivals)?;
                 (report.added, report.changed) = (saved.added, saved.changed);
             }
         }
@@ -304,7 +320,13 @@ impl Store {
 
     /// Keeps what a fetch brought: the feed's title, site, icon and ttl, and its articles.
     pub fn save(&mut self, feed: i64, fetched: &Feed, now: i64) -> rusqlite::Result<Saved> {
-        let tx = self.db.transaction()?;
+        self.save_into(feed, fetched, now, &mut Vec::new())
+    }
+
+    fn save_into(&mut self, feed: i64, fetched: &Feed, now: i64, arrivals: &mut Vec<Arrival>) -> rusqlite::Result<Saved> {
+        let tx = self.db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        // A subscription or OPML import has no successful fetch yet, even after retries.
+        let initialized = tx.query_row("SELECT fetched_at IS NOT NULL FROM feeds WHERE id = ?1", [feed], |r| r.get::<_, bool>(0))?;
         tx.execute(
             "UPDATE feeds SET title = coalesce(?2, title), site = coalesce(?3, site), icon = coalesce(?4, icon), ttl = ?5,
                  fetched_at = ?6 WHERE id = ?1",
@@ -331,6 +353,14 @@ impl Store {
                 let values = params![feed, e.id, e.title, e.author, e.published, e.updated, e.link, e.summary, e.content, attachments, text];
                 if add.execute(params![feed, e.id, e.title, e.author, e.published, e.updated, e.link, e.summary, e.content, attachments, text, now])? == 1 {
                     saved.added += 1;
+                    if initialized {
+                        arrivals.push(Arrival {
+                            id: tx.last_insert_rowid(),
+                            at: e.published.unwrap_or(now),
+                            title: e.title.clone(),
+                            linked: e.link.is_some(),
+                        });
+                    }
                     continue;
                 }
                 if change.execute(values)? == 1 {
@@ -387,7 +417,7 @@ impl Store {
     pub fn feeds(&self) -> rusqlite::Result<Vec<FeedRow>> {
         let mut rows = self.db.prepare_cached(
             "SELECT f.id, f.address, coalesce(f.name, f.title), f.site, f.icon, f.folder, f.error, f.suspended,
-                 (SELECT count(*) FROM articles a WHERE a.feed = f.id AND a.read = 0), f.name, f.interval, f.images, f.fetched_at
+                 (SELECT count(*) FROM articles a WHERE a.feed = f.id AND a.read = 0), f.name, f.interval, f.images, f.fetched_at, f.notices
              FROM feeds f LEFT JOIN folders d ON d.id = f.folder
              ORDER BY d.position, d.name, f.position, coalesce(f.name, f.title, f.address) COLLATE NOCASE",
         )?;
@@ -407,6 +437,7 @@ impl Store {
                     interval: r.get(10)?,
                     images: r.get(11)?,
                     fetched_at: r.get(12)?,
+                    notices: r.get(13)?,
                 })
             })?
             .collect();
@@ -487,6 +518,7 @@ impl Store {
             }
             Edit::Folder(folder) => self.db.execute("UPDATE feeds SET folder = ?2 WHERE id = ?1", params![feed, folder]),
             Edit::Interval(minutes) => self.db.execute("UPDATE feeds SET interval = ?2 WHERE id = ?1", params![feed, minutes]),
+            Edit::Notices(on) => self.db.execute("UPDATE feeds SET notices = ?2 WHERE id = ?1", params![feed, on]),
             Edit::Images(images) => self.db.execute("UPDATE feeds SET images = ?2 WHERE id = ?1", params![feed, images]),
             // Back on the schedule: due at once, its failures forgotten.
             Edit::Resume => self.db.execute("UPDATE feeds SET suspended = 0, failures = 0, tried_at = NULL WHERE id = ?1", [feed]),

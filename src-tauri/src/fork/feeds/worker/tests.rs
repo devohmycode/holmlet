@@ -30,7 +30,7 @@ fn a_failing_feed_slows_down_without_holding_up_the_others() {
 
     let mut reports = block_on(round(&mut store, &client, ids.clone()));
     reports.sort_by_key(|r| r.feed);
-    assert_eq!(reports[0], Report { feed: ids[0], added: 2, changed: 0, error: None });
+    assert_eq!(reports[0], Report { feed: ids[0], added: 2, changed: 0, ..Report::default() });
     assert_eq!(reports[1].error.as_deref(), Some("failed"));
     assert_eq!(reports[2].error.as_deref(), Some("gone"));
     assert_eq!(reports[3].added, 2);
@@ -70,13 +70,14 @@ fn the_loop_fetches_what_is_due_answers_a_request_and_ends_with_its_mailbox() {
     let (tx, rx) = unbounded_channel();
     let told = std::sync::Arc::new(Mutex::new(Vec::<Vec<Report>>::new()));
     let seen = told.clone();
+    tx.send(Ask::Wake).unwrap();
     tx.send(Ask::Refresh(Some(feed))).unwrap();
     drop(tx);
     block_on(serve_loop(store, client, rx, move |r| seen.lock().unwrap().push(r.to_vec())));
     let told = told.lock().unwrap();
     assert_eq!(told.len(), 2, "the due round, then the asked one");
     assert_eq!(told[0][0].added, 2);
-    assert_eq!(told[1][0], Report { feed, added: 0, changed: 0, error: None });
+    assert_eq!(told[1][0], Report { feed, added: 0, changed: 0, ..Report::default() });
 }
 
 async fn serve_loop(store: Store, client: reqwest::Client, rx: UnboundedReceiver<Ask>, tell: impl Fn(&[Report])) {

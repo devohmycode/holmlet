@@ -170,7 +170,7 @@ pub async fn holmlet_feeds_import(app: AppHandle, window: tauri::WebviewWindow) 
     }
     let added = with_new(&app, |s| s.import_opml(&outlines, unix_now()))?;
     if added > 0 {
-        worker::holmlet_feeds_refresh(app, None)?;
+        worker::wake(&app)?;
     }
     Ok(Some(added))
 }
