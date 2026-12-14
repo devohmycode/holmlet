@@ -218,7 +218,7 @@ const TASKBAR_ALLOWED: &[&str] = &[
     "notch_open", "settings_window_open", "autostart_get", "autostart_set", "app_quit", "build_info", "crash_log", "taskbar_front",
     "taskbar_slid", "memory_low", "glass_live_supported", "glass_live_exclude", "glass_live_start", "glass_live_stop", "status_seed",
     "taskbar_panel", "taskbar_ask", "taskbar_hello", "taskbar_calendar", "translate_status", "taskbar_shell", "taskbar_settings",
-    "calendar_open_link", "github_open_profile", "leetcode_open_profile", "discord_action", "usage_tokens",
+    "calendar_open_link", "github_open_profile", "leetcode_open_profile", "discord_action", "usage_tokens", "usage_prices",
     "stripe_open_dashboard", "cloudflare_open_dashboard", "map_tile",
     "notices_open_app", "notices_copy_code", "notices_icon",
     "power_plans", "power_plan_set", "system_icon", "system_ipconfig", "system_battery_report", "reveal_file", "ports_list", "ports_open", "ports_end",
@@ -475,6 +475,7 @@ pub fn run() {
             trading::portfolio_forget,
             usage::usage_fetch,
             usage::usage_tokens,
+            fork::usage_prices::usage_prices,
             #[cfg(windows)]
             system::system_stats,
             #[cfg(windows)]
@@ -1633,7 +1634,7 @@ mod tests {
         // A click in the bar's Calendar, GitHub, LeetCode or Discord (join, the two profiles, mute, deafen, leave), and the tokens
         // Usage reads from the local logs while a card that shows them is on screen.
         assert!(ok("taskbar", "calendar_open_link") && ok("taskbar", "github_open_profile") && ok("taskbar", "leetcode_open_profile"));
-        assert!(ok("taskbar", "discord_action") && ok("taskbar", "usage_tokens"));
+        assert!(ok("taskbar", "discord_action") && ok("taskbar", "usage_tokens") && ok("taskbar", "usage_prices"));
         // What those tools show is fetched by the notch alone; the bar's Refresh and Retry ask it (taskbar_ask).
         assert!(!ok("taskbar", "usage_fetch") && !ok("taskbar", "github_contributions") && !ok("taskbar", "github_overview") && !ok("taskbar", "leetcode_stats"));
         // The Revenue and Cloudflare widgets: the bar opens their dashboards, the notch alone reads the accounts.

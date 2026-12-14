@@ -4,8 +4,8 @@
 //!
 //! - Claude (Claude Code): `api.anthropic.com/api/oauth/usage` with the OAuth token from
 //!   `~/.claude/.credentials.json`, or, once that has expired, with the Claude desktop app's own sign-in (Windows),
-//!   which the app renews while in use. Neither is ever renewed here. Strictly rate-limited → 5 min cache, pause after 429
-//!   (Retry-After, at least 30 s; 2 min growing to 30 without one). The last good result is kept
+//!   which the app renews while in use. Neither is ever renewed here. Configurable background refresh,
+//!   with adaptive retries and a server-imposed minimum when supplied. The last good result is kept
 //!   on disk so a restart doesn't query right away and never shows an empty error.
 //! - ChatGPT (Codex CLI): live `chatgpt.com/backend-api/wham/usage` with `~/.codex/auth.json`,
 //!   fallback: last `rate_limits` entry in `~/.codex/sessions/**.jsonl`.
@@ -16,7 +16,7 @@
 //! - OpenRouter, DeepSeek, Z.ai: credits, balance and coding-plan limits with an API key the
 //!   user saved in Credential Manager (see secrets.rs).
 //!
-//! Every provider shares one rule for 429 answers (usage_backoff.rs) and keeps its last good
+//! Claude uses fork/claude_poll.rs, other providers use usage_backoff.rs. Each keeps its last good
 //! reading on any error. Token counts and cost from the local logs: usage_logs.rs.
 
 #[path = "usage_backoff.rs"]
@@ -35,11 +35,12 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager, State};
 
 use crate::now_ms;
+use crate::fork::claude_poll;
 
 /// Minimum interval between real queries per provider.
 fn cache_for(id: &str) -> Duration {
     match id {
-        "claude" | "gemini" => Duration::from_secs(5 * 60),
+        "gemini" => Duration::from_secs(5 * 60),
         _ => Duration::from_secs(2 * 60),
     }
 }
@@ -54,6 +55,7 @@ pub struct UsageState {
     loaded: Mutex<bool>,
     /// 429 pause per provider.
     backoff: Mutex<HashMap<String, backoff::Backoff>>,
+    claude_retries: Mutex<claude_poll::Retries>,
     /// One real query at a time per provider: a second call waits and then finds the cache filled.
     inflight: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     /// Parsed session logs (only filled once the AI usage tool asked for tokens).
@@ -87,17 +89,32 @@ pub struct Provider {
     error: Option<String>,
     /// Unix ms when the data was produced.
     updated_at: u64,
-    /// Unix ms of the next try while a 429 pause runs.
+    /// Unix ms of the next try after throttling or a transient Claude failure.
     #[serde(default)]
     retry_at: Option<u64>,
+    /// Keep the OAuth endpoint's deadline when a separate claude.ai reading succeeds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    oauth_retry_at: Option<u64>,
 }
 
 impl Provider {
+    // Older disk entries stored the 429 pause even when the cache kept requests blocked longer.
+    fn with_retry_deadline(mut self, next_at: u64) -> Self {
+        self.retry_at = (self.error.as_deref() == Some("rate-limited")
+            || (self.id == "claude" && matches!(self.error.as_deref(), Some("offline" | "failed")))).then_some(next_at);
+        self
+    }
+
     fn new(id: &str) -> Self {
-        Provider { id: id.into(), plan: None, windows: vec![], balances: vec![], error: None, updated_at: now_ms(), retry_at: None }
+        Provider { id: id.into(), plan: None, windows: vec![], balances: vec![], error: None, updated_at: now_ms(), retry_at: None, oauth_retry_at: None }
     }
     fn has_data(&self) -> bool {
         !self.windows.is_empty() || !self.balances.is_empty()
+    }
+
+    fn persist(&self) -> bool {
+        // Anthropic can impose a pause even before the first successful reading.
+        self.has_data() || (self.id == "claude" && self.retry_at.is_some())
     }
 }
 
@@ -125,7 +142,7 @@ pub struct Window {
 }
 
 #[tauri::command]
-pub async fn usage_fetch(providers: Vec<String>, app: AppHandle, state: State<'_, UsageState>) -> Result<Vec<Provider>, String> {
+pub async fn usage_fetch(providers: Vec<String>, claude_interval_secs: Option<u64>, app: AppHandle, state: State<'_, UsageState>) -> Result<Vec<Provider>, String> {
     load_disk_cache(&app, &state);
     // Side by side, so a slow provider (the agy CLI) does not hold the others back.
     let tasks: Vec<_> = providers
@@ -133,7 +150,7 @@ pub async fn usage_fetch(providers: Vec<String>, app: AppHandle, state: State<'_
         .filter(|id| PROVIDERS.contains(&id.as_str()))
         .map(|id| {
             let app = app.clone();
-            tauri::async_runtime::spawn(async move { usage_one(&id, &app.state::<UsageState>()).await })
+            tauri::async_runtime::spawn(async move { usage_one(&id, &app.state::<UsageState>(), claude_interval_secs).await })
         })
         .collect();
     let mut out = Vec::new();
@@ -152,25 +169,27 @@ pub async fn usage_fetch(providers: Vec<String>, app: AppHandle, state: State<'_
 }
 
 /// One provider's answer, and whether a stored entry changed.
-async fn usage_one(id: &str, state: &UsageState) -> (Provider, bool) {
+async fn usage_one(id: &str, state: &UsageState, claude_interval_secs: Option<u64>) -> (Provider, bool) {
     let gate = state.inflight.lock().unwrap().entry(id.to_string()).or_default().clone();
     let _running = gate.lock().await;
     let id = id.to_string();
     let cached = state.cache.lock().unwrap().get(&id).cloned();
-    // A key saved or removed since the last answer: ask again now, whatever the cache or a pause says.
+    // A changed key invalidates the reading, but must not shorten Claude's retry deadline.
     let key_now = key_name(&id).map(|name| logs::fnv(crate::secrets::read(name).unwrap_or_default().as_bytes()));
     let key_changed = key_now.is_some() && state.keys.lock().unwrap().get(&id).is_some_and(|old| Some(*old) != key_now);
     if key_changed {
         state.backoff.lock().unwrap().remove(&id);
     }
     let paused = state.backoff.lock().unwrap().get_mut(&id).and_then(|b| b.retry_at(now_ms()));
-    if let Some((next_at, p)) = cached.as_ref().filter(|_| !key_changed) {
-        if paused.is_some() || now_ms() < *next_at {
-            return (p.clone(), false);
+    let interval = if id == "claude" { claude_poll::interval_ms(claude_interval_secs) } else { cache_for(&id).as_millis() as u64 };
+    if let Some((saved, p)) = cached.as_ref().filter(|(_, p)| !key_changed || (id == "claude" && p.retry_at.is_some())) {
+        let next_at = if id == "claude" { claude_poll::cached_until(*saved, p.updated_at, p.error.is_none(), interval) } else { *saved };
+        if paused.is_some() || now_ms() < next_at {
+            return (p.clone().with_retry_deadline(next_at), false);
         }
     }
     let result = match id.as_str() {
-        "claude" => fetch_claude().await,
+        "claude" => fetch_claude(cached.as_ref().and_then(|(_, p)| p.oauth_retry_at)).await,
         "codex" => fetch_codex().await,
         "gemini" => fetch_gemini().await,
         "cursor" => fetch_cursor().await,
@@ -179,8 +198,12 @@ async fn usage_one(id: &str, state: &UsageState) -> (Provider, bool) {
         _ => fetch_zai().await,
     };
     let now = now_ms();
-    // A 429 starts or grows the pause; any other answer ends it.
-    let retry_at = {
+    let retry_at = if id == "claude" {
+        let failure = result.as_ref().err();
+        state.claude_retries.lock().unwrap()
+            .delay(failure.map(|e| e.code.as_str()), failure.and_then(|e| e.retry_after), interval)
+            .map(|ms| now.saturating_add(ms))
+    } else {
         let mut all = state.backoff.lock().unwrap();
         let b = all.entry(id.clone()).or_default();
         match &result {
@@ -191,7 +214,22 @@ async fn usage_one(id: &str, state: &UsageState) -> (Provider, bool) {
             }
         }
     };
-    let mut provider = match (result, cached) {
+    let provider = keep_reading(&id, result, cached);
+    if let Some(k) = key_now {
+        state.keys.lock().unwrap().insert(id.clone(), k);
+    }
+    // A missing key costs no request to check, so it is asked again on the next poll.
+    let next_at = if id == "claude" {
+        retry_at.unwrap_or_else(|| if provider.error.is_none() { provider.updated_at + interval } else { now + interval })
+    } else if provider.error.as_deref() == Some("no-key") { now } else { retry_at.unwrap_or(0).max(now + interval) };
+    let provider = provider.with_retry_deadline(next_at);
+    state.cache.lock().unwrap().insert(id, (next_at, provider.clone()));
+    let stored = provider.persist() && provider.error.as_deref() != Some("no-key");
+    (provider, stored)
+}
+
+fn keep_reading(id: &str, result: Result<Provider, Fail>, cached: Option<(u64, Provider)>) -> Provider {
+    match (result, cached) {
         (Ok(p), _) => p,
         // Error → keep the last good result, just note the error.
         (Err(e), Some((_, mut old))) if old.has_data() => {
@@ -200,18 +238,8 @@ async fn usage_one(id: &str, state: &UsageState) -> (Provider, bool) {
         }
         // Nothing kept: what the failed provider could still show.
         (Err(Fail { code, data: Some(p), .. }), _) => Provider { error: Some(code), ..*p },
-        (Err(e), _) => Provider { error: Some(e.code), ..Provider::new(&id) },
-    };
-    provider.retry_at = retry_at;
-    if let Some(k) = key_now {
-        state.keys.lock().unwrap().insert(id.clone(), k);
+        (Err(e), _) => Provider { error: Some(e.code), ..Provider::new(id) },
     }
-    // A missing key costs no request to check, so it is asked again on the next poll.
-    let next_at = if provider.error.as_deref() == Some("no-key") { now } else { retry_at.unwrap_or(0).max(now + cache_for(&id).as_millis() as u64) };
-    state.cache.lock().unwrap().insert(id, (next_at, provider.clone()));
-    // Only entries with data are stored. "no-key" is asked again on every poll without a request, so it leaves the file as it is.
-    let stored = provider.has_data() && provider.error.as_deref() != Some("no-key");
-    (provider, stored)
 }
 
 /// Token counts per model from the local Claude Code and Codex logs (last 31 days).
@@ -273,9 +301,10 @@ fn check(res: &reqwest::Response) -> Result<(), Fail> {
     match res.status().as_u16() {
         200 => Ok(()),
         401 | 403 => Err(Fail::new("expired")),
-        429 => {
+        status @ (429 | 500..=599) => {
             let retry_after = res.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|v| parse_retry_after(v, now_ms()));
-            Err(Fail { code: "rate-limited".into(), retry_after, data: None })
+            let code = if status == 429 { "rate-limited" } else { "failed" };
+            Err(Fail { code: code.into(), retry_after, data: None })
         }
         _ => Err(Fail::new("failed")),
     }
@@ -323,7 +352,11 @@ async fn claude_oauth_usage(token: &str, plan: Option<String>) -> Result<Provide
         .map_err(|_| Fail::new("offline"))?;
     check(&res).map_err(|e| if e.code == "expired" { Fail::new("claude-expired") } else { e })?;
     let body: Value = res.json().await.map_err(|_| Fail::new("failed"))?;
-    Ok(Provider { plan, windows: claude_windows(&body), ..Provider::new("claude") })
+    let windows = claude_windows(&body);
+    if windows.is_empty() {
+        return Err("failed".into());
+    }
+    Ok(Provider { plan, windows, ..Provider::new("claude") })
 }
 
 /// Claude's limit windows, the same fields from the CLI's endpoint and from claude.ai's own.
@@ -348,8 +381,14 @@ const CLAUDE_WEB_KEY: &str = "usage.claude-web";
 /// The CLI's sign-in first. Without a valid one, the desktop app's (Windows), which the app renews by itself while in
 /// use, then the claude.ai session key from Settings. No sign-in is ever renewed or written here: a renewal would spend a
 /// refresh token the CLI or the app still holds and sign it out.
-async fn fetch_claude() -> Result<Provider, Fail> {
-    let e = match fetch_claude_cli().await {
+async fn fetch_claude(oauth_retry_at: Option<u64>) -> Result<Provider, Fail> {
+    let now = now_ms();
+    let cli = if let Some(until) = oauth_retry_at.filter(|&t| t > now) {
+        Err(Fail { code: "rate-limited".into(), retry_after: Some(until - now), data: None })
+    } else {
+        fetch_claude_cli().await
+    };
+    let e = match cli {
         Err(e) => e,
         ok => return ok,
     };
@@ -363,7 +402,17 @@ async fn fetch_claude() -> Result<Provider, Fail> {
     }
     let key = crate::secrets::read(CLAUDE_WEB_KEY).filter(|k| !k.trim().is_empty());
     match key {
-        Some(key) if web_instead(&e.code, true) => fetch_claude_web(key.trim()).await,
+        Some(key) if web_instead(&e.code, true) => {
+            let until = e.retry_after.map(|ms| now_ms().saturating_add(ms));
+            match fetch_claude_web(key.trim()).await {
+                Ok(p) => Ok(Provider { oauth_retry_at: until, ..p }),
+                Err(web) if until.is_some() => {
+                    // Neither source returned data. Preserve the longer of their two waits.
+                    Err(Fail { retry_after: web.retry_after.max(until.map(|t| t.saturating_sub(now_ms()))), ..e })
+                }
+                Err(web) => Err(web),
+            }
+        }
         _ => Err(e),
     }
 }
@@ -1082,8 +1131,7 @@ fn load_disk_cache(app: &AppHandle, state: &UsageState) {
 fn save_disk_cache(app: &AppHandle, state: &UsageState) {
     let Some(path) = cache_path(app) else { return };
     let cache = state.cache.lock().unwrap();
-    // Only store real data, not bare errors.
-    let keep: HashMap<&String, &(u64, Provider)> = cache.iter().filter(|(_, (_, p))| p.has_data()).collect();
+    let keep: HashMap<&String, &(u64, Provider)> = cache.iter().filter(|(_, (_, p))| p.persist()).collect();
     let _ = crate::write_atomic(&path, &serde_json::to_vec(&keep).unwrap_or_default());
 }
 
@@ -1190,6 +1238,56 @@ fn parse_iso_ms(s: &str) -> Option<u64> {
 mod tests {
     use super::{agy_command, claude_org, claude_web_plan, web_instead, desktop_token, open_chromium_secret, claude_windows, csrf_token, find_jwt_after, find_jwt_in_file, logged_http_port, quota_windows, next_utc, parse_agy_usage, parse_deepseek, parse_iso_ms, parse_openrouter, parse_retry_after, parse_zai, read_tail};
     use serde_json::json;
+
+    #[test]
+    fn claude_first_throttle_survives_restart_without_a_reading() {
+        let failed = super::keep_reading("claude", Err(super::Fail::new("rate-limited")), None).with_retry_deadline(456_789);
+        assert!(failed.persist());
+        let saved = serde_json::to_vec(&(456_789_u64, failed)).unwrap();
+        let (until, p): (u64, super::Provider) = serde_json::from_slice(&saved).unwrap();
+        assert!(!p.has_data());
+        assert_eq!(p.retry_at, Some(until));
+        assert_eq!(super::claude_poll::cached_until(until, p.updated_at, p.error.is_none(), 30_000), until);
+        assert!(!super::keep_reading("claude", Err(super::Fail::new("not-found")), None).persist());
+    }
+
+    #[test]
+    fn claude_keeps_the_last_success_across_failures_and_disk_reload() {
+        let mut good = super::Provider::new("claude");
+        good.updated_at = 12_345;
+        good.windows = claude_windows(&serde_json::json!({"five_hour":{"utilization":24.0}}));
+        for error in ["rate-limited", "offline", "failed"] {
+            let failed = super::keep_reading("claude", Err(super::Fail::new(error)), Some((1, good))).with_retry_deadline(456_789);
+            good = serde_json::from_slice(&serde_json::to_vec(&failed).unwrap()).unwrap();
+            assert_eq!(good.updated_at, 12_345);
+            assert_eq!(good.windows[0].used_percent, 24.0);
+            assert_eq!(good.retry_at, Some(456_789));
+            assert_eq!(good.error.as_deref(), Some(error));
+        }
+        let mut new = super::Provider::new("claude");
+        new.updated_at = 999_999;
+        new.windows = claude_windows(&serde_json::json!({"five_hour":{"utilization":47.0}}));
+        let recovered = super::keep_reading("claude", Ok(new), Some((456_789, good)));
+        assert_eq!(recovered.updated_at, 999_999);
+        assert_eq!(recovered.windows[0].used_percent, 47.0);
+        assert!(recovered.retry_at.is_none() && recovered.error.is_none());
+    }
+
+    #[test]
+    fn retry_deadline_matches_the_cache_even_after_restarting() {
+        let mut claude = super::Provider::new("claude");
+        claude.error = Some("rate-limited".into());
+        claude.retry_at = Some(31_000);
+        claude.updated_at = 123;
+        let next = super::claude_poll::interval_ms(Some(300));
+        let cached = claude.with_retry_deadline(next);
+        assert_eq!(cached.retry_at, Some(300_000));
+        assert_eq!(cached.updated_at, 123);
+        let mut longer = cached.with_retry_deadline(960_000);
+        assert_eq!(longer.retry_at, Some(960_000));
+        longer.error = None;
+        assert_eq!(longer.with_retry_deadline(next).retry_at, None);
+    }
 
     #[test]
     fn claude_tries_the_session_key_when_the_cli_login_is_rate_limited_too() {
@@ -1457,7 +1555,7 @@ mod tests {
 #[doc(hidden)]
 pub async fn probe_for_test() -> Vec<(String, Result<usize, String>)> {
     vec![
-        ("claude".into(), fetch_claude().await.map(|p| p.windows.len()).map_err(|e| e.code)),
+        ("claude".into(), fetch_claude(None).await.map(|p| p.windows.len()).map_err(|e| e.code)),
         ("codex".into(), fetch_codex().await.map(|p| p.windows.len()).map_err(|e| e.code)),
         ("gemini".into(), fetch_gemini().await.map(|p| p.windows.len()).map_err(|e| e.code)),
     ]
