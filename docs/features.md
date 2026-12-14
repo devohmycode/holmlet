@@ -242,6 +242,16 @@ A teleprompter for calls and recordings, off by default. Turn it on in **Setting
 - An event with a Google Meet, Zoom, Teams or Webex link in its URL, place or description gets a **Join** button in the agenda and in its notice, which opens the meeting in your browser and hides the notice.
 - The last good result is kept on disk, so the agenda still shows offline; a calendar that fails keeps its last events and shows the error in the settings.
 
+## Feeds
+
+An RSS, Atom and JSON Feed reader, off by default. Turn it on in **Settings → Tools** and subscribe in **Settings → Feeds** by a site's or a feed's address (the feed is found when the address is a page), in folders, or from an OPML file.
+
+- Feeds are fetched in the background, every 30 minutes by default, with conditional requests; the fetching thread sleeps between them.
+- The tool lists the articles of all feeds, a folder or one feed, newest first by day, with unread and starred filters and a search; an article reads in the tool without scripts, its remote images blocked until you show them.
+- An item of the closed notch, a widget for the bar and notices for chosen feeds or keywords tell about new articles.
+
+Details, keys and what it keeps and sends: [feeds.md](feeds.md).
+
 ## Clocks
 
 World clocks, off by default. Turn them on in **Settings → Tools**.
