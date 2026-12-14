@@ -1,4 +1,11 @@
 {
+ "Claude-Kontingente aktualisieren": "Aggiornamento delle quote di Claude",
+ "Bei aktiviertem Claude werden die Kontingente im Hintergrund aktualisiert. Anthropic kann längere Wartezeiten vorgeben.": "Le quote si aggiornano in background quando Claude è attivo. Anthropic può richiedere più tempo.",
+ "Aktualisierung vorübergehend eingeschränkt": "Aggiornamento temporaneamente limitato",
+ "Nächster Versuch {in}": "Nuovo tentativo {in}",
+ "in weniger als einer Minute": "tra meno di un minuto",
+ "Kontingente": "Quote",
+ "Lokale Statistik": "Dati locali",
  "Startsymbol": "Icona di Start",
  "Rakete": "Razzo",
  "Funkeln": "Scintilla",

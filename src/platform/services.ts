@@ -102,12 +102,12 @@ export interface UsageProvider {
   /** not-found | not-signed-in | expired | claude-expired | no-key | bad-key | rate-limited | offline | failed (with data: stale). */
   error: string | null;
   updatedAt: number;
-  /** While a 429 pause runs: when the next request goes out. */
+  /** Earliest next retry after throttling or a transient Claude failure. */
   retryAt?: number | null;
 }
 
-export function fetchUsage(providers: string[]): Promise<UsageProvider[]> {
-  if (isNative) return invoke<UsageProvider[]>("usage_fetch", { providers });
+export function fetchUsage(providers: string[], claudeIntervalSecs = 60): Promise<UsageProvider[]> {
+  if (isNative) return invoke<UsageProvider[]>("usage_fetch", { providers, claudeIntervalSecs });
   const now = Date.now();
   const h = 3600_000;
   const d = 86_400_000;

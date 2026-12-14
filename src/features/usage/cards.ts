@@ -1,12 +1,14 @@
 // The AI usage cards: which sources exist, their order and names, and the prices set by hand. Pure, so the settings store can normalise saved data.
 import type { UsageId } from "../../platform/services";
 import { normalizeModel, validPrices, type Prices } from "./pricing.ts";
+import { claudeInterval, type ClaudeInterval } from "../../fork/usage/polling.ts";
 
 const ALL: Record<UsageId, true> = { claude: true, codex: true, gemini: true, cursor: true, openrouter: true, deepseek: true, zai: true };
 /** Every source in its default order. */
 export const USAGE_IDS = Object.keys(ALL) as UsageId[];
 
 export interface UsageCards {
+  claudeIntervalSecs: ClaudeInterval;
   /** Order of the cards (and rings); every id once. Which are shown is `settings.usage`. */
   order: UsageId[];
   /** Names typed by the user; missing = the brand name. */
@@ -19,7 +21,7 @@ export interface UsageCards {
   notifyReset: boolean;
 }
 
-export const USAGE_CARDS_DEFAULTS: UsageCards = { order: [...USAGE_IDS], names: {}, prices: {}, forecast: true, notifyReset: false };
+export const USAGE_CARDS_DEFAULTS: UsageCards = { order: [...USAGE_IDS], names: {}, prices: {}, forecast: true, notifyReset: false, claudeIntervalSecs: 60 };
 
 export const NAME_MAX = 32;
 
@@ -34,7 +36,7 @@ export function normalizeCards(saved: Partial<UsageCards> | null | undefined): U
   }
   const prices: UsageCards["prices"] = {};
   for (const [model, p] of Object.entries(saved?.prices ?? {})) if (model.trim() && validPrices(p)) prices[normalizeModel(model)] = p;
-  return { order, names, prices, forecast: saved?.forecast !== false, notifyReset: saved?.notifyReset === true };
+  return { order, names, prices, forecast: saved?.forecast !== false, notifyReset: saved?.notifyReset === true, claudeIntervalSecs: claudeInterval(saved?.claudeIntervalSecs) };
 }
 
 /** The enabled sources in card order. */

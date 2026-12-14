@@ -5,7 +5,8 @@ import { springs } from "../../design/motion";
 import type { SecretName, UsageId } from "../../platform/services";
 import { settings, updateSettings } from "../../settings/store";
 import { BrandLogo, brandName } from "../../ui/brands";
-import { Group, Row, Switch, TextField } from "../../ui/controls";
+import { Group, Row, Select, Switch, TextField } from "../../ui/controls";
+import { CLAUDE_INTERVALS, claudeInterval } from "../../fork/usage/polling";
 import { t } from "../../i18n";
 import { SecretRow } from "../settings/SettingsView";
 import { NAME_MAX } from "./cards";
@@ -140,6 +141,16 @@ export function UsageSettings() {
             );
           })}
         </Reorder.Group>
+        {s.usage.claude && (
+          <Row icon="schedule" label={t("Claude-Kontingente aktualisieren")} hint={t("Bei aktiviertem Claude werden die Kontingente im Hintergrund aktualisiert. Anthropic kann längere Wartezeiten vorgeben.")}>
+            <Select
+              width="w-24"
+              value={String(s.aiUsage.claudeIntervalSecs)}
+              options={CLAUDE_INTERVALS.map((n) => ({ value: String(n), label: n <= 60 ? t("{n} Sek.", { n }) : t("{n} Min.", { n: n / 60 }) }))}
+              onChange={(v) => updateSettings((cur) => ({ aiUsage: { ...cur.aiUsage, claudeIntervalSecs: claudeInterval(Number(v)) } }))}
+            />
+          </Row>
+        )}
         <Row icon="cloud"
           label={
             <span className="flex items-center gap-2 text-label-3">

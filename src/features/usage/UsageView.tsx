@@ -18,6 +18,8 @@ import { Button, Empty, Skeleton } from "../../ui/controls";
 import { t } from "../../i18n";
 import { shownIds } from "./cards";
 import { ModelDetails } from "./ModelDetails";
+import { priceCatalog } from "../../fork/usage/catalog";
+import { planLabel, readingAge, retryMinutes } from "../../fork/usage/status";
 import { PaceLine, usePaceGrow } from "./PaceLine";
 import { refreshTokens, refreshUsage, usage, useTokens, useUsageViewer } from "./store";
 import { formatAmount, formatCost, formatTokens } from "./format";
@@ -53,7 +55,7 @@ export const usageError: Record<string, string> = {
   "claude-expired": "Anmeldung abgelaufen: einmal claude im Terminal starten",
   "no-key": "Noch kein API-Schlüssel",
   "bad-key": "Schlüssel abgelehnt, in den Einstellungen prüfen",
-  "rate-limited": "Gerade gedrosselt, nächster Versuch in ein paar Minuten",
+  "rate-limited": "Aktualisierung vorübergehend eingeschränkt",
   offline: "Keine Verbindung",
   failed: "Abruf fehlgeschlagen",
 };
@@ -101,9 +103,10 @@ export function UsageView() {
   const [page, setPage] = useState<"cards" | "models">("cards");
   const [tick, setTick] = useState(Date.now);
   // "x ago" moves every 30 s and with every answer.
-  const now = Math.max(tick, updatedAt ?? 0);
   const feet = page === "cards" && ids.some((id) => TOKEN_TOOL[id]);
   const tok = useTokens(feet || page === "models");
+  const now = Math.max(tick, updatedAt ?? 0, tok.readAt ?? 0);
+  const catalog = priceCatalog.use();
 
   useEffect(() => {
     const id = setInterval(() => setTick(Date.now()), 30_000);
@@ -117,7 +120,7 @@ export function UsageView() {
   useEffect(() => {
     const grow = (stale ? STALE_ROWS : 0) + paceGrow;
     const base = findTab("usage")!.size;
-    requestSize("usage", page === "models" ? { w: 700, h: 430 } : feet ? { w: 600, h: 356 + grow } : grow ? { w: base.w, h: base.h + grow } : null);
+    requestSize("usage", page === "models" ? { w: 700, h: 430 } : feet ? { w: 600, h: 374 + grow } : grow ? { w: base.w, h: base.h + grow } : null);
   }, [page, feet, stale, paceGrow]);
   useEffect(() => () => requestSize("usage", null), []);
 
@@ -147,7 +150,7 @@ export function UsageView() {
     return (
       <>
         {actions}
-        <ModelDetails state={tok} />
+        <ModelDetails state={tok} catalog={catalog} />
       </>
     );
   }
@@ -166,7 +169,7 @@ export function UsageView() {
     );
   }
 
-  const list: (Partial<UsageProvider> & { id: UsageId })[] = updatedAt === null ? ids.map((id) => ({ id })) : providers;
+  const list: (Partial<UsageProvider> & { id: UsageId })[] = ids.map((id) => providers.find((p) => p.id === id) ?? { id });
   const today = dayStart(now, 0), week = dayStart(now, 6);
   return (
     <div ref={wheelSideways} className="flex h-full gap-2 overflow-x-auto px-4 pt-1 pb-2 [scrollbar-width:none]">
@@ -176,7 +179,7 @@ export function UsageView() {
         const logs = tool && tok.report?.tools.find((x) => x.id === tool);
         const hasData = !!p.windows?.length || !!p.balances?.length;
         const hint = p.error === "not-found" ? notFoundHint[p.id] : undefined;
-        const status = p.error ? (p.error === "rate-limited" && p.retryAt ? t("Gedrosselt, nächster Versuch {in}", { in: formatIn(p.retryAt - now) }) : t(hint ?? usageError[p.error] ?? p.error)) : undefined;
+        const status = p.error === "rate-limited" ? <RefreshLimit retryAt={p.retryAt} now={now} /> : p.error ? t(hint ?? usageError[p.error] ?? p.error) : undefined;
         return (
           <motion.div
             key={p.id}
@@ -188,7 +191,7 @@ export function UsageView() {
             <div className="mb-2 flex items-center gap-1.5">
               <BrandLogo id={p.id} size={14} className="shrink-0 text-label" />
               <span className="truncate text-footnote font-semibold text-label">{s.aiUsage.names[p.id] || brandName[p.id]}</span>
-              {p.plan && <span className="truncate rounded-full bg-fill-2 px-1.5 text-caption text-label-2">{p.plan}</span>}
+              {p.plan && <span className="truncate rounded-full bg-fill-2 px-1.5 text-caption text-label-2">{planLabel(p.id, p.plan)}</span>}
             </div>
             {!p.windows ? (
               <div className="flex flex-col gap-2">
@@ -238,16 +241,36 @@ export function UsageView() {
                       {t("Im Terminal erneuern")}
                     </button>
                   )}
-                  {p.error ? t("Stand {ago}", { ago: formatAgo(now - p.updatedAt!) }) : formatAgo(now - p.updatedAt!)}
+                  {p.windows.length ? (
+                    <div className={p.error ? "text-orange" : "text-label-3"}>{t("Kontingente")} · {formatAgo(readingAge(now, p.updatedAt!))}</div>
+                  ) : p.error ? t("Stand {ago}", { ago: formatAgo(now - p.updatedAt!) }) : formatAgo(now - p.updatedAt!)}
                 </div>
               </>
             )}
             {/* Not found and no logs: the foot would only push this card's message off the line of its neighbours'. */}
-            {tool && (hasData || logs?.found) && <TokenFoot found={logs ? logs.found : null} failed={tok.failed} today={logs ? totals(logs.buckets, today, s.aiUsage.prices) : null} week={logs ? totals(logs.buckets, week, s.aiUsage.prices) : null} />}
+            {tool && (hasData || logs?.found) && (
+              <TokenFoot
+                found={logs ? logs.found : null}
+                failed={tok.failed}
+                age={tok.readAt === null ? null : readingAge(now, tok.readAt)}
+                today={logs ? totals(logs.buckets, today, s.aiUsage.prices, catalog) : null}
+                week={logs ? totals(logs.buckets, week, s.aiUsage.prices, catalog) : null}
+              />
+            )}
           </motion.div>
         );
       })}
     </div>
+  );
+}
+
+function RefreshLimit({ retryAt, now }: { retryAt?: number | null; now: number }) {
+  const minutes = retryMinutes(retryAt, now);
+  return (
+    <span>
+      {t("Aktualisierung vorübergehend eingeschränkt")}
+      {minutes !== null && <span className="block">{t("Nächster Versuch {in}", { in: minutes === 0 ? t("in weniger als einer Minute") : formatIn(minutes * 60_000) })}</span>}
+    </span>
   );
 }
 
@@ -295,11 +318,17 @@ function BalanceRow({ b }: { b: UsageBalance }) {
   );
 }
 
-/** Today and the last 7 days from the tool's local logs. `found` null = not read yet; `failed` = the read failed before any report came. */
-function TokenFoot({ found, failed, today, week }: { found: boolean | null; failed: boolean; today: Totals | null; week: Totals | null }) {
+/** Local log reads may succeed while the quota endpoint is paused, or fail independently. */
+function TokenFoot({ found, failed, age, today, week }: { found: boolean | null; failed: boolean; age: number | null; today: Totals | null; week: Totals | null }) {
   const tip = t("Aus den Protokollen auf diesem PC, zu API-Listenpreisen");
   return (
     <div className="mt-2 border-t border-separator pt-1.5 text-caption" title={tip}>
+      {found && age !== null && (
+        <div className={failed ? "mb-1 text-orange" : "mb-1 text-label-3"}>
+          {t("Lokale Statistik")} · {formatAgo(age)}
+          {failed && <div>{t("Protokolle nicht lesbar")}</div>}
+        </div>
+      )}
       {found === null && failed ? (
         <div className="py-0.5 text-label-4">{t("Protokolle nicht lesbar")}</div>
       ) : found === null ? (

@@ -1,4 +1,11 @@
 {
+ "Claude-Kontingente aktualisieren": "Claude कोटा रीफ़्रेश",
+ "Bei aktiviertem Claude werden die Kontingente im Hintergrund aktualisiert. Anthropic kann längere Wartezeiten vorgeben.": "Claude चालू होने पर कोटा बैकग्राउंड में रीफ़्रेश होता है। Anthropic ज़्यादा इंतज़ार करने को कह सकता है।",
+ "Aktualisierung vorübergehend eingeschränkt": "रीफ़्रेश पर अस्थायी रोक",
+ "Nächster Versuch {in}": "अगला प्रयास {in}",
+ "in weniger als einer Minute": "एक मिनट से कम में",
+ "Kontingente": "कोटा",
+ "Lokale Statistik": "स्थानीय आँकड़े",
  "Startsymbol": "प्रारंभ आइकन",
  "Rakete": "रॉकेट",
  "Funkeln": "चमक",

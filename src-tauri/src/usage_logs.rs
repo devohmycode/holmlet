@@ -27,7 +27,7 @@ const QUARTER: u64 = 15 * 60_000;
 const DAY: u64 = 86_400_000;
 const TAIL: u64 = 64;
 /// Bumped when the disk format changes; another version is ignored and the logs read again.
-const DISK_VERSION: u32 = 1;
+const DISK_VERSION: u32 = 2;
 /// Least time between two writes of the state while the tool reads (ms).
 const SAVE_EVERY: u64 = 10 * 60_000;
 
@@ -51,7 +51,7 @@ pub struct Entry {
 }
 
 /// The same, stored: time, model index (see `Models`), prompt band (0: up to 100K prompt tokens,
-/// 1: up to 200K, 2: above), then input, output, cache read, cache write, one-hour cache write.
+/// 1: up to 200K, 2: up to 272K, 3: above), then input, output, cache read, cache write, one-hour cache write.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 struct Rec(u64, u32, u8, [u32; 5]);
 
@@ -388,7 +388,7 @@ fn parse_line(bytes: &[u8], tool: Tool, item: &mut FileItem, models: &mut Models
         Ok(Some(e)) if e.at >= since => {
             let small = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
             let prompt = e.input + e.cache_read + e.cache_write + e.cache_write_1h;
-            let band = if prompt <= 100_000 { 0 } else if prompt <= 200_000 { 1 } else { 2 };
+            let band = crate::fork::usage_prices::prompt_band(prompt);
             let rec = Rec(e.at, models.intern(&e.model), band, [small(e.input), small(e.output), small(e.cache_read), small(e.cache_write), small(e.cache_write_1h)]);
             // Streaming Claude lines repeat a message id with growing usage: keep the fullest.
             let slot = item.recs.entry(fnv(e.key.as_bytes())).or_insert(rec);
@@ -480,6 +480,7 @@ struct CodexInfo {
 struct CodexUsage {
     input_tokens: Option<u64>,
     cached_input_tokens: Option<u64>,
+    cache_write_input_tokens: Option<u64>,
     output_tokens: Option<u64>,
     total_tokens: Option<u64>,
 }
@@ -502,7 +503,7 @@ pub fn parse_codex(line: &str, model: &mut String, last_total: &mut String) -> R
     let Some(at) = l.timestamp.as_deref().and_then(parse_iso_ms) else { return Ok(None) };
     let Some(info) = payload.info else { return Ok(None) };
     let identity = info.total_token_usage.as_ref().map(|t| {
-        format!("{}:{}:{}:{}", t.input_tokens.unwrap_or(0), t.cached_input_tokens.unwrap_or(0), t.output_tokens.unwrap_or(0), t.total_tokens.unwrap_or(0))
+        format!("{}:{}:{}:{}:{}", t.input_tokens.unwrap_or(0), t.cached_input_tokens.unwrap_or(0), t.cache_write_input_tokens.unwrap_or(0), t.output_tokens.unwrap_or(0), t.total_tokens.unwrap_or(0))
     });
     if let Some(id) = &identity {
         if id == last_total {
@@ -513,16 +514,18 @@ pub fn parse_codex(line: &str, model: &mut String, last_total: &mut String) -> R
     let Some(u) = info.last_token_usage else { return Ok(None) };
     let input = u.input_tokens.unwrap_or(0);
     let cached = u.cached_input_tokens.unwrap_or(0).min(input);
+    // Codex reports writes within input. No retention split is available, so use the standard write rate.
+    let written = u.cache_write_input_tokens.unwrap_or(0).min(input - cached);
     let output = u.output_tokens.unwrap_or(0);
     Ok(Some(Entry {
         // Time + cumulative totals tell a fork's copied history apart from new turns.
-        key: format!("codex:{at}:{}:{input}:{cached}:{output}", identity.unwrap_or_default()),
+        key: format!("codex:{at}:{}:{input}:{cached}:{written}:{output}", identity.unwrap_or_default()),
         at,
         model: if model.is_empty() { "unknown".into() } else { model.clone() },
-        input: input - cached,
+        input: input - cached - written,
         output,
         cache_read: cached,
-        cache_write: 0,
+        cache_write: written,
         cache_write_1h: 0,
     }))
 }
@@ -589,6 +592,20 @@ mod tests {
             ]
         );
         assert_eq!(models.list.len(), 3);
+    }
+
+    #[test]
+    fn codex_context_is_per_request_and_includes_cache_only_once() {
+        let log = [
+            r#"{"type":"turn_context","payload":{"model":"gpt-6.3-astra"}}"#,
+            r#"{"timestamp":"2026-12-13T10:01:00Z","type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":272000,"cached_input_tokens":250000,"output_tokens":5000}}}}"#,
+            r#"{"timestamp":"2026-12-13T10:02:00Z","type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":272001,"cached_input_tokens":250000,"cache_write_input_tokens":2000,"output_tokens":1}}}}"#,
+        ].join("\n");
+        let (item, models) = run(&log, Tool::Codex);
+        assert_eq!(sorted(&item, &models), [
+            ("gpt-6.3-astra".into(), 2, [22000, 5000, 250000, 0, 0]),
+            ("gpt-6.3-astra".into(), 3, [20001, 1, 250000, 2000, 0]),
+        ]);
     }
 
     #[test]

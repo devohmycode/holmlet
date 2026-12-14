@@ -2,73 +2,34 @@ import { askNotch } from "../../lib/tauriTransport";
 import { isNotchWindow } from "../../lib/windowKind";
 import { useEffect } from "react";
 import { createStore } from "../../lib/store";
+import { refreshPrices } from "../../fork/usage/catalog";
 import { rowVisible } from "../../notch/row/visibility";
-import { fetchUsage, fetchUsageTokens, type UsageId, type UsageProvider } from "../../platform/services";
+import { fetchUsage, fetchUsageTokens } from "../../platform/services";
+import { createQuotaPoller, type UsageState } from "../../fork/usage/polling";
 import { settings } from "../../settings/store";
 import { onBarShows } from "../taskbar/barPanels";
 import { shownIds } from "./cards";
 import type { TokenReport } from "./tokens";
 
-/** Rust caches per provider (Claude 5 min), so polling more often costs nothing. */
+// Local log scanning has its own cadence, only while token counts are on screen.
 const POLL_MS = 60_000;
 
-/**
- * Quotas shared by the AI usage tool and the rings in the closed row. Polled only while one
- * of them is on screen; `updatedAt` (when the last answer came) stays null until the first.
- */
-export const usage = createStore<{ providers: UsageProvider[]; loading: boolean; updatedAt: number | null }>({ providers: [], loading: false, updatedAt: null });
-
-/** Mounted views that show the quotas (see `useUsageViewer`). */
+export const usage = createStore<UsageState>({ providers: [], loading: false, updatedAt: null });
 const viewers = createStore(0);
-
-let timer: ReturnType<typeof setInterval> | null = null;
-let timerKey = "";
-let latest = 0;
-
-function enabledIds(): UsageId[] {
-  const s = settings.get();
-  return shownIds(s.aiUsage.order, s.usage);
-}
-
-/** The providers the data in `usage` was asked for. */
-let fetchedKey = "";
+const quotaPoller = createQuotaPoller(fetchUsage, usage.set);
 
 export function refreshUsage(): Promise<void> {
-  // The notch fetches and shows the usage: the settings window asks it when a key changes.
   if (!isNotchWindow) {
     askNotch({ kind: "refresh", what: "usage" });
     return Promise.resolve();
   }
-  const call = ++latest, ids = enabledIds();
-  fetchedKey = ids.join(",");
-  usage.set((u) => ({ ...u, loading: true }));
-  return fetchUsage(ids).then((providers) => {
-    // An older answer (providers changed meanwhile) must not overwrite a newer one.
-    if (call === latest) usage.set({ providers, loading: false, updatedAt: Date.now() });
-  });
+  return quotaPoller.refresh();
 }
 
 function apply() {
-  const s = settings.get(), key = enabledIds().join(",");
-  // No provider chosen: nothing to ask and nothing left to draw. Forget what was fetched, so the same set chosen again reads at once,
-  // and drop an answer still in flight, so it cannot paint rings for providers just turned off.
-  if (!key && fetchedKey) {
-    fetchedKey = "";
-    latest++;
-    usage.set((u) => ({ ...u, providers: [], loading: false }));
-  }
-  if (!key || !((s.closed.parts.rings && rowVisible.get()) || viewers.get() > 0)) {
-    if (timer) clearInterval(timer);
-    timer = null;
-    return;
-  }
-  if (timer && timerKey === key) return;
-  if (timer) clearInterval(timer);
-  // Re-armed (the notch closed again, a view mounted): read right away only if the providers changed or the data is a poll old.
-  const { updatedAt, loading } = usage.get();
-  if (key !== fetchedKey || (!loading && (updatedAt === null || Date.now() - updatedAt >= POLL_MS))) void refreshUsage();
-  timer = setInterval(() => void refreshUsage(), POLL_MS);
-  timerKey = key;
+  const s = settings.get();
+  const shown = (s.closed.parts.rings && rowVisible.get()) || viewers.get() > 0;
+  quotaPoller.configure(shownIds(s.aiUsage.order, s.usage), shown, s.aiUsage.claudeIntervalSecs);
 }
 
 export function startUsagePolling() {
@@ -89,16 +50,17 @@ export function useUsageViewer() {
 }
 
 /** Tokens from the local logs. Read only while the AI usage tool is open; Rust reads just the lines added since the last time. */
-export const tokens = createStore<{ report: TokenReport | null; loading: boolean; failed: boolean }>({ report: null, loading: false, failed: false });
+export const tokens = createStore<{ report: TokenReport | null; readAt: number | null; loading: boolean; failed: boolean }>({ report: null, readAt: null, loading: false, failed: false });
 
 let tokenViewers = 0;
 let tokenTimer: ReturnType<typeof setInterval> | null = null;
 
 export function refreshTokens() {
   if (tokens.get().loading) return;
+  void refreshPrices();
   tokens.set((s) => ({ ...s, loading: true }));
   fetchUsageTokens().then(
-    (report) => tokens.set({ report, loading: false, failed: false }),
+    (report) => tokens.set({ report, readAt: Date.now(), loading: false, failed: false }),
     () => tokens.set((s) => ({ ...s, loading: false, failed: true })),
   );
 }

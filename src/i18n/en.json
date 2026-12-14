@@ -1,4 +1,11 @@
 {
+ "Claude-Kontingente aktualisieren": "Claude quota refresh",
+ "Bei aktiviertem Claude werden die Kontingente im Hintergrund aktualisiert. Anthropic kann längere Wartezeiten vorgeben.": "Quotas refresh in the background while Claude is enabled. Anthropic may require a longer wait.",
+ "Aktualisierung vorübergehend eingeschränkt": "Refresh temporarily limited",
+ "Nächster Versuch {in}": "Next attempt {in}",
+ "in weniger als einer Minute": "in less than a minute",
+ "Kontingente": "Quotas",
+ "Lokale Statistik": "Local stats",
  "Startsymbol": "Start icon",
  "Rakete": "Rocket",
  "Funkeln": "Sparkle",

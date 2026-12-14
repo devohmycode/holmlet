@@ -1,6 +1,7 @@
 //! What Holmlet adds to crest's Rust side, kept apart so a merge from crest touches only the lines that plug it in.
 
 pub mod bench;
+pub mod claude_poll;
 #[cfg(windows)]
 pub mod display_events;
 pub mod feeds;
@@ -11,3 +12,4 @@ pub mod media_events;
 pub mod keys;
 pub mod meter;
 pub mod resources;
+pub mod usage_prices;

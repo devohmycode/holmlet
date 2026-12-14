@@ -1,4 +1,11 @@
 {
+ "Claude-Kontingente aktualisieren": "Claude の利用枠の更新",
+ "Bei aktiviertem Claude werden die Kontingente im Hintergrund aktualisiert. Anthropic kann längere Wartezeiten vorgeben.": "Claude が有効な間はバックグラウンドで更新します。Anthropic の制限により、間隔が長くなる場合があります。",
+ "Aktualisierung vorübergehend eingeschränkt": "更新を一時的に制限中",
+ "Nächster Versuch {in}": "次の試行は{in}",
+ "in weniger als einer Minute": "1 分以内",
+ "Kontingente": "利用枠",
+ "Lokale Statistik": "ローカル統計",
  "Startsymbol": "スタートのアイコン",
  "Rakete": "ロケット",
  "Funkeln": "きらめき",

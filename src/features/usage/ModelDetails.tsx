@@ -10,6 +10,7 @@ import { locale, t } from "../../i18n";
 import { findPrices, normalizeModel, validPrices, type Prices } from "./pricing";
 import { byModel, dayStart, sumRows, type ModelRow, type TokenReport, type Totals } from "./tokens";
 import { formatCost, formatTokens } from "./format";
+import type { PriceCatalog } from "../../fork/usage/prices";
 
 type Range = "1" | "7" | "30";
 const ranges: { value: Range; label: string }[] = [
@@ -26,7 +27,7 @@ let savedTools: string[] = ["claude", "codex"];
 const COLS = "grid grid-cols-[minmax(0,1fr)_repeat(5,58px)_70px] items-center gap-x-2";
 
 /** Tokens and cost per model from the local logs, by tool and date range. Clicking a cost sets that model's price by hand. */
-export function ModelDetails({ state }: { state: { report: TokenReport | null; loading: boolean; failed: boolean } }) {
+export function ModelDetails({ state, catalog }: { state: { report: TokenReport | null; loading: boolean; failed: boolean }; catalog?: PriceCatalog }) {
   const manual = settings.use().aiUsage.prices;
   const [range, setRangeState] = useState<Range>(savedRange);
   const [tools, setToolsState] = useState(() => new Set(savedTools));
@@ -57,7 +58,7 @@ export function ModelDetails({ state }: { state: { report: TokenReport | null; l
   }
 
   const from = dayStart(Date.now(), Number(range) - 1);
-  const rows = byModel(report, tools, from, manual);
+  const rows = byModel(report, tools, from, manual, catalog);
   const total = sumRows(rows);
   const shown = report.tools.filter((x) => tools.has(x.id));
   const files = shown.reduce((n, x) => n + x.files, 0);
@@ -111,7 +112,7 @@ export function ModelDetails({ state }: { state: { report: TokenReport | null; l
                   }
                   onCost={() => setEditing(editing === key ? null : key)}
                 />
-                {editing === key && <PriceEditor row={r} manual={manual} onDone={() => setEditing(null)} />}
+                {editing === key && <PriceEditor row={r} manual={manual} catalog={catalog} onDone={() => setEditing(null)} />}
               </motion.div>
             );
           })
@@ -122,7 +123,7 @@ export function ModelDetails({ state }: { state: { report: TokenReport | null; l
       <div className="line-clamp-2 pt-1 text-caption text-label-4">
         {[
           t("API-Listenpreise, geschätzt aus den Protokollen auf diesem PC"),
-          tools.has("codex") ? t("Neuere GPT-Modelle brauchen einen eigenen Preis") : "",
+          catalog ? `models.dev · ${new Date(catalog.updatedAt).toLocaleDateString(locale())}` : "",
           files === 1 ? `1 ${t("Datei")}` : t("{n} Dateien", { n: files }),
           unreadable > 0 ? (unreadable === 1 ? t("1 Zeile nicht lesbar") : t("{n} Zeilen nicht lesbar", { n: unreadable })) : "",
         ]
@@ -167,9 +168,9 @@ const fields: { key: keyof Prices; label: string }[] = [
 ];
 
 /** USD per million tokens for one model. Empty cache fields follow the usual rule (read 0.1x, write 1.25x the input price). */
-function PriceEditor({ row, manual, onDone }: { row: ModelRow; manual: Record<string, Prices>; onDone: () => void }) {
+function PriceEditor({ row, manual, catalog, onDone }: { row: ModelRow; manual: Record<string, Prices>; catalog?: PriceCatalog; onDone: () => void }) {
   const key = normalizeModel(row.model);
-  const current = findPrices(row.model, manual);
+  const current = findPrices(row.model, manual, catalog);
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(fields.map((f) => [f.key, current?.prices[f.key] !== undefined ? String(current.prices[f.key]) : ""])),
   );

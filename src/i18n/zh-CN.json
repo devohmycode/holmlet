@@ -1,4 +1,11 @@
 {
+ "Claude-Kontingente aktualisieren": "Claude 配额刷新",
+ "Bei aktiviertem Claude werden die Kontingente im Hintergrund aktualisiert. Anthropic kann längere Wartezeiten vorgeben.": "启用 Claude 后，将在后台刷新配额。Anthropic 可能要求等待更长时间。",
+ "Aktualisierung vorübergehend eingeschränkt": "刷新暂时受限",
+ "Nächster Versuch {in}": "{in}重试",
+ "in weniger als einer Minute": "不到一分钟后",
+ "Kontingente": "配额",
+ "Lokale Statistik": "本地统计",
  "Startsymbol": "开始图标",
  "Rakete": "火箭",
  "Funkeln": "闪光",
