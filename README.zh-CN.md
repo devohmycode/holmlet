@@ -221,7 +221,7 @@ Crest 是 Windows 或 Mac 屏幕边缘的一个刘海，悬停、点击或按 **
 
 ## 数据只留在你的电脑上
 
-不需要账户，没有跟踪。设置和数据保存在你的电脑上，密钥存放在 Windows 凭据管理器里（Mac 上是钥匙串）。Crest 只会为概览里的天气、每 4 小时一次的更新检查、你已登录服务的 AI 额度环，以及 [crestisland.app/stats](https://crestisland.app/stats/) 的匿名每日计数自行联网（每天一次，只发送版本、Windows 或 macOS 以及 Crest 的来源，没有任何标识；在设置或首次设置里的“统计此安装”可以关闭）；其他功能都要等你设置之后才会联网。哪些内容会经过网络、什么时候：[PRIVACY.md](PRIVACY.md)（英文）。
+不需要账户，没有跟踪。设置和数据保存在你的电脑上，密钥存放在 Windows 凭据管理器里（Mac 上是钥匙串）。Crest 只会为概览里的天气、每 4 小时一次的更新检查、你已登录服务的 AI 额度环、启用 Claude 后的后台配额查询、查看 AI 用量费用时的每日价目表更新，以及 [crestisland.app/stats](https://crestisland.app/stats/) 的匿名每日计数自行联网（每天一次，只发送版本、Windows 或 macOS 以及 Crest 的来源，没有任何标识；在设置或首次设置里的“统计此安装”可以关闭）；其他功能都要等你设置之后才会联网。哪些内容会经过网络、什么时候：[PRIVACY.md](PRIVACY.md)（英文）。
 
 ## 支持这个项目
 

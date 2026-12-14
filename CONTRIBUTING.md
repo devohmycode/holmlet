@@ -32,7 +32,7 @@ In the browser, `?showcase` switches to English with curated demo data (music, D
 To build a standalone executable:
 
 ```bash
-npx tauri build --no-bundle   # result: src-tauri/target/release/crest.exe
+npx tauri build --no-bundle   # result: src-tauri/target/release/Holmlet.exe
 ```
 
 Run Tauri and Cargo commands from PowerShell. In Git Bash, `/usr/bin/link` shadows the MSVC linker and the build fails.

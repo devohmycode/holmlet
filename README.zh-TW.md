@@ -221,7 +221,7 @@ Crest 是 Windows 或 Mac 螢幕邊緣的一個瀏海區，將游標移上去、
 
 ## 你的資料只留在電腦上
 
-不需帳號，也不追蹤使用情形。設定與資料都保存在你的裝置上；金鑰存放於 Windows 認證管理員（Mac 則使用 Keychain）。Crest 只會在以下情況自行連線：總覽的天氣資訊（可個別關閉）、每 4 小時檢查更新、你已登入服務的 AI 額度環，以及每日傳送一次匿名統計至 [crestisland.app/stats](https://crestisland.app/stats/)（僅包含版本、Windows 或 macOS、Crest 來源，不含識別資訊；在設定或首次啟動畫面關閉 **統計此安裝**即可停用）。其他連線功能都會等你自行設定後才使用。網路傳送項目及時機詳見：[PRIVACY.md](PRIVACY.md)。
+不需帳號，也不追蹤使用情形。設定與資料都保存在你的裝置上；金鑰存放於 Windows 認證管理員（Mac 則使用 Keychain）。Crest 只會在以下情況自行連線：總覽的天氣資訊（可個別關閉）、每 4 小時檢查更新、你已登入服務的 AI 額度環、啟用 Claude 時的背景配額查詢、查看 AI 用量費用時的每日價目表更新，以及每日傳送一次匿名統計至 [crestisland.app/stats](https://crestisland.app/stats/)（僅包含版本、Windows 或 macOS、Crest 來源，不含識別資訊；在設定或首次啟動畫面關閉 **統計此安裝**即可停用）。其他連線功能都會等你自行設定後才使用。網路傳送項目及時機詳見：[PRIVACY.md](PRIVACY.md)。
 
 ## 支持專案
 
