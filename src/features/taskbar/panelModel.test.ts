@@ -178,7 +178,7 @@ test("the six tools on saved stores and the Converter open in the panel too, the
   for (const id of saved) assert.equal(BAR_TOOLS.includes(id), false, id);
   // Secrets and the shell, the full-screen tools and Find on screen, a page, stay in the notch.
   for (const id of ["vault", "terminal", "capture", "teleprompter", "find"]) assert.equal(opensInBar(tool(id)), false, id);
-  assert.equal(PANEL_TOOLS.length, 30);
+  assert.equal(PANEL_TOOLS.length, 31);
 });
 
 test("the pinned tools that work in the bar's window open in its panel too, with nothing of the notch's", () => {

@@ -2722,5 +2722,9 @@
  "Artikel konnte nicht geladen werden.": "記事を読み込めませんでした。",
  "Die Website bremst gerade die Abrufe. Später erneut versuchen.": "サイトが現在リクエストを制限しています。後でもう一度お試しください。",
  "Die Website verweigert den Zugriff.": "サイトがアクセスを拒否しています。",
- "Der Feed ist zu groß.": "フィードが大きすぎます。"
+ "Der Feed ist zu groß.": "フィードが大きすぎます。",
+ "Artikel durchsuchen": "記事を検索",
+ "Geschlossene Leiste": "閉じたノッチ",
+ "Ungelesene Artikel": "未読記事",
+ "Neuester Artikel": "最新記事"
 }

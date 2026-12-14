@@ -4,6 +4,8 @@ import { feeds } from "../../platform/services";
 import { Segmented, Select } from "../../ui/controls";
 import { ArrowClockwise, ArrowSquareOut, Check, Checks, Star } from "../../ui/iconset";
 import { byDay, dayOf, keyMove, merge, nextCursor, type Article, type Cursor, type Query } from "./list";
+import { highlights, searchTerms } from "./search";
+import { barRequest } from "./barRequest";
 import { ArticleReader } from "./ArticleReader";
 import type { Feed, Folder, FullArticle } from "./service";
 
@@ -26,12 +28,39 @@ export function FeedsView() {
   const [cursor, setCursor] = useState<Cursor | null>(null);
   const [loadedAt, setLoadedAt] = useState(now);
   const [selected, setSelected] = useState(-1);
-  const [reading, setReading] = useState<number | null>(null);
+  const request = barRequest.use();
+  const [reading, setReading] = useState(request.article);
+  useEffect(() => setReading(request.article), [request]);
   const [fresh, setFresh] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const loading = useRef(false);
+  const generation = useRef(0);
+  const input = useRef<HTMLInputElement>(null);
+  const [search, setSearch] = useState("");
+  const words = search.trim();
+  const terms = useMemo(() => searchTerms(words), [words]);
+  const highlight = (text: string) => !terms.length ? text : highlights(text, terms).map((r, i) =>
+    r.hit ? <mark key={i} className="rounded-sm bg-yellow/30 text-inherit">{r.text}</mark> : r.text);
 
-  const query = useMemo((): Query => ({ ...scopeOf(scope), unread: filter === "unread", starred: filter === "starred", limit: PAGE }), [scope, filter]);
+  useEffect(() => {
+    if (reading !== null) return;
+    const key = (e: globalThis.KeyboardEvent) => {
+      if (!input.current?.getClientRects().length || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.key === "/" && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+        e.preventDefault();
+        input.current.select();
+      } else if (e.key === "Escape" && search) {
+        e.preventDefault();
+        e.stopPropagation();
+        setSearch("");
+        listRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [reading, search]);
+
+  const query = useMemo((): Query => ({ ...scopeOf(scope), unread: filter === "unread", starred: filter === "starred", limit: PAGE, words }), [scope, filter, words]);
 
   const loadSources = useCallback(() => void feeds.list().then(setSources), []);
 
@@ -45,19 +74,24 @@ export function FeedsView() {
   }, []);
 
   const reload = useCallback(() => {
+    const request = ++generation.current;
     loading.current = true;
     feeds.articles(query).then((page) => {
+      if (request !== generation.current) return;
       setArticles(page);
       setCursor(nextCursor(page, PAGE));
       setLoadedAt(now());
       setSelected(-1);
       setFresh(0);
       listRef.current?.scrollTo({ top: 0 });
-    }).finally(() => (loading.current = false));
+    }).finally(() => { if (request === generation.current) loading.current = false; });
   }, [query]);
 
   useEffect(loadSources, [loadSources]);
-  useEffect(reload, [reload]);
+  useEffect(() => {
+    reload();
+    return () => { generation.current++; };
+  }, [reload]);
 
   // New articles: added in front when the list is at its top, else counted on a pill, so the reading position stays.
   useEffect(() => feeds.onUpdated((reports) => {
@@ -65,7 +99,9 @@ export function FeedsView() {
     const added = reports.reduce((n, r) => n + r.added, 0);
     if (!added) return;
     if (reading === null && (listRef.current?.scrollTop ?? 0) < 40) {
+      const request = generation.current;
       feeds.articles(query).then((page) => {
+        if (request !== generation.current) return;
         setArticles((list) => (list ? merge(list, page) : page));
         setLoadedAt(now());
       });
@@ -77,10 +113,12 @@ export function FeedsView() {
     const list = listRef.current;
     if (!list || !cursor || loading.current || list.scrollHeight - list.scrollTop - list.clientHeight > 400) return;
     loading.current = true;
+    const request = generation.current;
     feeds.articles({ ...query, before: cursor }).then((page) => {
+      if (request !== generation.current) return;
       setArticles((items) => [...(items ?? []), ...page]);
       setCursor(nextCursor(page, PAGE));
-    }).finally(() => (loading.current = false));
+    }).finally(() => { if (request === generation.current) loading.current = false; });
   };
 
   const names = useMemo(() => new Map((sources?.feeds ?? []).map((f) => [f.id, f.title || f.site || f.address])), [sources]);
@@ -140,13 +178,16 @@ export function FeedsView() {
         <Segmented id="feeds-filter" size="sm" label={t("Anzeigen")} value={filter} onChange={setFilter}
           options={[{ value: "all", label: t("Alle") }, { value: "unread", label: t("Ungelesen") }, { value: "starred", label: t("Mit Stern") }]} />
         <span className="flex-1" />
-        <button type="button" className="rounded-full p-1 text-label-2 hover:bg-fill-1" title={t("Alle als gelesen markieren")} aria-label={t("Alle als gelesen markieren")} onClick={markAll}>
+        <button type="button" disabled={!!words} className="rounded-full p-1 text-label-2 hover:bg-fill-1 disabled:opacity-40" title={t("Alle als gelesen markieren")} aria-label={t("Alle als gelesen markieren")} onClick={markAll}>
           <Checks size={15} />
         </button>
         <button type="button" className="rounded-full p-1 text-label-2 hover:bg-fill-1" title={t("Aktualisieren")} aria-label={t("Aktualisieren")} onClick={() => void feeds.refresh()}>
           <ArrowClockwise size={15} />
         </button>
       </div>
+      <input ref={input} type="search" value={search} onChange={(e) => setSearch(e.target.value)}
+        placeholder={t("Artikel durchsuchen") + "  /"} aria-label={t("Artikel durchsuchen")}
+        className="mx-2 mb-1 shrink-0 rounded-lg bg-fill-1 px-3 py-1 text-body text-label placeholder:text-label-3 focus:outline-accent" />
       <div ref={listRef} tabIndex={0} onKeyDown={onKey} onScroll={more} className="relative min-h-0 flex-1 overflow-y-auto px-2 outline-none">
         {fresh > 0 && (
           <button type="button" onClick={reload} className="sticky top-1 z-10 mx-auto block rounded-full bg-primary px-3 py-1 text-caption text-on-primary shadow">
@@ -156,7 +197,7 @@ export function FeedsView() {
         {!articles ? (
           <p className="grid h-full place-items-center text-body text-label-3">{t("Wird geladen …")}</p>
         ) : !articles.length ? (
-          <p className="grid h-full place-items-center text-body text-label-3">{filter === "unread" ? t("Nichts Ungelesenes.") : t("Noch keine Artikel.")}</p>
+          <p className="grid h-full place-items-center text-body text-label-3">{words ? t("Keine Treffer") : filter === "unread" ? t("Nichts Ungelesenes.") : t("Noch keine Artikel.")}</p>
         ) : (
           byDay(articles).map(({ day, articles: items }) => (
             <section key={day}>
@@ -176,14 +217,14 @@ export function FeedsView() {
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2 text-caption text-label-3">
-                          <span className="truncate" dir="auto">{name}{a.author ? ` · ${a.author}` : ""}</span>
+                          <span className="truncate" dir="auto">{name}{a.author && <> · {highlight(a.author)}</>}</span>
                           <time className="tabular shrink-0">{time.format(a.at * 1000)}</time>
                         </div>
                         <h3 dir="auto" className={`truncate text-body text-label ${a.read ? "font-normal" : "font-bold"}`}>
                           {!a.read && <span className="sr-only">{t("Ungelesen")} · </span>}
-                          {a.title || t("(Ohne Titel)")}
+                          {a.title ? highlight(a.title) : t("(Ohne Titel)")}
                         </h3>
-                        {a.preview && <p dir="auto" className="line-clamp-2 text-caption text-label-2">{a.preview}</p>}
+                        {a.preview && <p dir="auto" className="line-clamp-2 text-caption text-label-2">{highlight(a.preview)}</p>}
                       </div>
                       <div onClick={(e) => e.stopPropagation()} className={`flex shrink-0 flex-col gap-0.5 ${a.starred ? "" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}`}>
                         <button type="button" className="rounded p-0.5 text-label-2 hover:bg-fill-1" onClick={() => toggleStar(a)}

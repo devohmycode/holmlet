@@ -2722,5 +2722,9 @@
  "Artikel konnte nicht geladen werden.": "Impossible de charger l’article.",
  "Die Website bremst gerade die Abrufe. Später erneut versuchen.": "Le site freine les requêtes en ce moment. Réessayez plus tard.",
  "Die Website verweigert den Zugriff.": "Le site refuse l'accès.",
- "Der Feed ist zu groß.": "Le flux est trop volumineux."
+ "Der Feed ist zu groß.": "Le flux est trop volumineux.",
+ "Artikel durchsuchen": "Rechercher dans les articles",
+ "Geschlossene Leiste": "Encoche fermée",
+ "Ungelesene Artikel": "Articles non lus",
+ "Neuester Artikel": "Dernier article"
 }

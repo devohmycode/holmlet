@@ -2722,5 +2722,9 @@
  "Artikel konnte nicht geladen werden.": "Could not load the article.",
  "Die Website bremst gerade die Abrufe. Später erneut versuchen.": "The site is slowing down requests right now. Try again later.",
  "Die Website verweigert den Zugriff.": "The site refuses access.",
- "Der Feed ist zu groß.": "The feed is too large."
+ "Der Feed ist zu groß.": "The feed is too large.",
+ "Artikel durchsuchen": "Search articles",
+ "Geschlossene Leiste": "Closed notch",
+ "Ungelesene Artikel": "Unread articles",
+ "Neuester Artikel": "Latest article"
 }

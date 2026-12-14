@@ -2722,5 +2722,9 @@
  "Artikel konnte nicht geladen werden.": "लेख लोड नहीं हो सका।",
  "Die Website bremst gerade die Abrufe. Später erneut versuchen.": "साइट अभी अनुरोधों को धीमा कर रही है। बाद में फिर कोशिश करें।",
  "Die Website verweigert den Zugriff.": "साइट पहुँच से इनकार करती है।",
- "Der Feed ist zu groß.": "फ़ीड बहुत बड़ी है।"
+ "Der Feed ist zu groß.": "फ़ीड बहुत बड़ी है।",
+ "Artikel durchsuchen": "लेख खोजें",
+ "Geschlossene Leiste": "बंद नॉच",
+ "Ungelesene Artikel": "अपठित लेख",
+ "Neuester Artikel": "नवीनतम लेख"
 }

@@ -17,6 +17,7 @@ import { partTool, trackCaption } from "./parts";
 import { useRowVisible } from "./visibility";
 import { fontEpoch, measureText } from "./measure";
 import { Carousel } from "./Carousel";
+import { useFeedPart } from "../../fork/feeds/FeedPart";
 import { Marquee } from "./Marquee";
 import { RING, RING_GAP, Ring, ringProps, ringProviders } from "./parts/Rings";
 import { READING_GAP, ReadingView, readingWidth, useReadings } from "./parts/Readings";
@@ -92,6 +93,7 @@ export function CompactRow({ room, scale, covered, onWidth }: { room: number; sc
   const lc = useLeetcodeToday();
   const weather = useWeatherNow(closed.parts.weather);
   const next = useNextEvent();
+  const feed = useFeedPart(closed.parts.feeds, closed.feedRow);
   const scripted = scriptParts.use();
   const dl = downloads.use();
   const screen = useScreenTimePart(closed.parts.screentime);
@@ -128,6 +130,7 @@ export function CompactRow({ room, scale, covered, onWidth }: { room: number; sc
     else if (id === "github" && gh) fixed(id, githubWidth(gh.count), () => <GithubPart count={gh.count} level={gh.level} />);
     else if (id === "leetcode" && lc) fixed(id, leetcodeWidth(lc.count), () => <LeetcodePart count={lc.count} level={lc.level} />);
     else if (id === "weather" && weather) fixed(id, weatherWidth(), () => <WeatherPart now={weather} />);
+    else if (id === "feeds" && feed) fixed(id, feed.width, () => feed.draw(hovered || covered));
     else if (id === "calendar" && next) fixed(id, nextEventWidth(next.text), () => <NextEventPart text={next.text} color={next.color} />);
     else if (id === "script" && scripted.length) fixed(id, scriptPartsWidth(scripted), () => <ScriptParts parts={scripted} />);
     else if (id === "screentime" && screen) fixed(id, screen.width, screen.draw);

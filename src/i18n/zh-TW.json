@@ -2721,5 +2721,9 @@
  "Artikel konnte nicht geladen werden.": "無法載入文章。",
  "Die Website bremst gerade die Abrufe. Später erneut versuchen.": "該網站正在限制請求。請稍後再試。",
  "Die Website verweigert den Zugriff.": "該網站拒絕存取。",
- "Der Feed ist zu groß.": "訂閱源過大。"
+ "Der Feed ist zu groß.": "訂閱源過大。",
+ "Artikel durchsuchen": "搜尋文章",
+ "Geschlossene Leiste": "收合的瀏海",
+ "Ungelesene Artikel": "未讀文章",
+ "Neuester Artikel": "最新文章"
 }

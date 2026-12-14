@@ -2722,5 +2722,9 @@
  "Artikel konnte nicht geladen werden.": "تعذّر تحميل المقال.",
  "Die Website bremst gerade die Abrufe. Später erneut versuchen.": "الموقع يبطئ الجلب حاليًا. حاول لاحقًا.",
  "Die Website verweigert den Zugriff.": "الموقع يرفض الوصول.",
- "Der Feed ist zu groß.": "الخلاصة كبيرة جدًا."
+ "Der Feed ist zu groß.": "الخلاصة كبيرة جدًا.",
+ "Artikel durchsuchen": "البحث في المقالات",
+ "Geschlossene Leiste": "الشريط المغلق",
+ "Ungelesene Artikel": "المقالات غير المقروءة",
+ "Neuester Artikel": "أحدث مقال"
 }

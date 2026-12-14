@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { locale, t } from "../../i18n";
 import { feeds } from "../../platform/services";
 import { Button, Group, Row, Select, Switch, TextField } from "../../ui/controls";
+import { FeedPartSettings } from "./FeedPart";
 import type { Candidate, Feed, Folder } from "./service";
 import { errorKey } from "./errors";
 
@@ -123,6 +124,7 @@ export function FeedsSettings() {
         </Row>
       </Group>
 
+      <FeedPartSettings folders={lists.folders} />
       <Group title={t("Abonnements als OPML")}>
         <Row label="OPML" hint={note || undefined}>
           <Button onClick={importOpml}>{t("Importieren")}</Button>

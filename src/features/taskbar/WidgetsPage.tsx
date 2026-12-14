@@ -145,6 +145,7 @@ const SYMBOL: Record<PartId, RowSymbol> = {
   revenue: "attach_money",
   cloudflare: "cloud",
   screens: "desktop_windows",
+  feeds: "wifi_tethering",
 };
 /** Each Windows button's row symbol under Material: the Material glyph of its own icon (SysItems.tsx SYS_INFO). */
 const SYS_SYMBOL: Record<SysId, RowSymbol> = {

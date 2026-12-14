@@ -4,6 +4,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { isNative } from "../../platform/native";
+import { matches, searchTerms } from "./search";
 import { webLink } from "./reader";
 import { page, type Article, type Query } from "./list";
 
@@ -95,6 +96,15 @@ function sampleArticles(): Article[] {
 const sampleFolder = (feed: number) => sampleFeeds.find((f) => f.id === feed)?.folder;
 const wait = () => new Promise((r) => setTimeout(r, 120));
 
+// A read or a subscription change can come from the bar or the separate settings window.
+function changed<T>(value: T): T {
+  if (typeof BroadcastChannel === "undefined") return value;
+  const channel = new BroadcastChannel("holmlet-feeds-changed");
+  channel.postMessage(null);
+  channel.close();
+  return value;
+}
+
 export const feeds = {
   async list(): Promise<{ feeds: Feed[]; folders: Folder[] }> {
     if (isNative) return invoke("holmlet_feeds_list");
@@ -102,15 +112,19 @@ export const feeds = {
     return { feeds: sampleFeeds.map((f) => ({ ...f, unread: all.filter((a) => a.feed === f.id && !a.read).length })), folders: sampleFolders };
   },
   async articles(query: Query): Promise<Article[]> {
-    if (isNative) return invoke("holmlet_feeds_articles", { query });
+    const { words, ...scope } = query;
+    if (isNative) return words ? invoke("holmlet_feeds_search", { query: scope, words }) : invoke("holmlet_feeds_articles", { query: scope });
     await wait();
-    return page(sampleArticles(), query, sampleFolder).map((a) => ({ ...a }));
+    const terms = searchTerms(words ?? "");
+    const all = words ? sampleArticles().filter((a) => matches([a.title, a.author, a.preview, "Explore the archive for more stories"].join(" "), terms)) : sampleArticles();
+    return page(all, scope, sampleFolder).map((a) => ({ ...a }));
   },
   async article(article: number): Promise<FullArticle> {
-    if (isNative) return invoke("holmlet_feeds_article", { article });
+    if (isNative) return invoke<FullArticle>("holmlet_feeds_article", { article }).then(changed);
     const item = sampleArticles().find((a) => a.id === article);
     if (!item) throw new Error("not-found");
     item.read = true;
+    changed(null);
     const source = sampleFeeds.find((f) => f.id === item.feed)!;
     return {
       ...item, feedTitle: source.title, site: source.site, images: false,
@@ -127,8 +141,9 @@ export const feeds = {
     return isNative ? invoke("holmlet_feeds_image", { article, url }) : url;
   },
   async mark(articles: number[], read: boolean): Promise<void> {
-    if (isNative) return invoke("holmlet_feeds_mark", { articles, read });
+    if (isNative) return invoke<void>("holmlet_feeds_mark", { articles, read }).then(changed);
     for (const a of sampleArticles()) if (articles.includes(a.id)) a.read = read;
+    changed(null);
   },
   async star(article: number, starred: boolean): Promise<void> {
     if (isNative) return invoke("holmlet_feeds_star", { article, starred });
@@ -136,16 +151,18 @@ export const feeds = {
   },
   /** Marks read what the list showed: the feed's, the folder's or every article that arrived by `until` (seconds). */
   async markAll(scope: { feed?: number | null; folder?: number | null }, until: number): Promise<void> {
-    if (isNative) return invoke("holmlet_feeds_mark_all", { feed: scope.feed ?? null, folder: scope.folder ?? null, until });
+    if (isNative) return invoke<void>("holmlet_feeds_mark_all", { feed: scope.feed ?? null, folder: scope.folder ?? null, until }).then(changed);
     for (const a of page(sampleArticles(), { ...scope, limit: 500 }, sampleFolder)) if (a.at <= until) a.read = true;
+    changed(null);
   },
   /** Opens the article's page in the browser, and marks it read. */
   async open(article: number): Promise<void> {
-    if (isNative) return invoke("holmlet_feeds_open", { article });
+    if (isNative) return invoke<void>("holmlet_feeds_open", { article }).then(changed);
     const item = sampleArticles().find((a) => a.id === article);
     if (item) {
       item.read = true;
       if (item.link) await feeds.link(item.link);
+      changed(null);
     }
   },
   /** Fetches one feed, or all of them, now. */
@@ -178,7 +195,7 @@ export const feeds = {
     return id;
   },
   async edit(feed: number, edit: Edit): Promise<void> {
-    if (isNative) return invoke("holmlet_feeds_edit", { feed, edit });
+    if (isNative) return invoke<void>("holmlet_feeds_edit", { feed, edit }).then(changed);
     const f = sampleFeeds.find((x) => x.id === feed);
     if (!f) return;
     if (edit.kind === "name") [f.name, f.title] = [edit.value?.trim() || null, edit.value?.trim() || f.address];
@@ -186,11 +203,13 @@ export const feeds = {
     else if (edit.kind === "interval") f.interval = edit.value;
     else if (edit.kind === "images") f.images = edit.value;
     else [f.suspended, f.error] = [false, null];
+    changed(null);
   },
   /** Unsubscribes: the feed goes with its articles. */
   async remove(feed: number): Promise<void> {
-    if (isNative) return invoke("holmlet_feeds_remove", { feed });
+    if (isNative) return invoke<void>("holmlet_feeds_remove", { feed }).then(changed);
     sampleFeeds.splice(sampleFeeds.findIndex((f) => f.id === feed), 1);
+    changed(null);
   },
   async addFolder(name: string): Promise<number> {
     if (isNative) return invoke("holmlet_feeds_folder_add", { name });
@@ -205,9 +224,10 @@ export const feeds = {
   },
   /** Removes a folder; its feeds stay, out of any folder. */
   async removeFolder(folder: number): Promise<void> {
-    if (isNative) return invoke("holmlet_feeds_folder_remove", { folder });
+    if (isNative) return invoke<void>("holmlet_feeds_folder_remove", { folder }).then(changed);
     sampleFolders.splice(sampleFolders.findIndex((d) => d.id === folder), 1);
     for (const f of sampleFeeds) if (f.folder === folder) f.folder = null;
+    changed(null);
   },
   /** Asks for an OPML file and subscribes to the feeds it lists; how many were added, null when cancelled. Errors: unreadable, too-big, empty. */
   async importOpml(): Promise<number | null> {
