@@ -1,4 +1,11 @@
 {
+ "Claude-Kontingente aktualisieren": "Actualización de cuotas de Claude",
+ "Bei aktiviertem Claude werden die Kontingente im Hintergrund aktualisiert. Anthropic kann längere Wartezeiten vorgeben.": "Se actualizan en segundo plano mientras Claude esté activado. Anthropic puede exigir más tiempo de espera.",
+ "Aktualisierung vorübergehend eingeschränkt": "Actualización limitada temporalmente",
+ "Nächster Versuch {in}": "Nuevo intento {in}",
+ "in weniger als einer Minute": "en menos de un minuto",
+ "Kontingente": "Cuotas",
+ "Lokale Statistik": "Datos locales",
  "Startsymbol": "Icono de Inicio",
  "Rakete": "Cohete",
  "Funkeln": "Destello",

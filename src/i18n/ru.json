@@ -1,4 +1,11 @@
 {
+ "Claude-Kontingente aktualisieren": "Обновление квот Claude",
+ "Bei aktiviertem Claude werden die Kontingente im Hintergrund aktualisiert. Anthropic kann längere Wartezeiten vorgeben.": "Пока Claude включён, квоты обновляются в фоновом режиме. Anthropic может увеличить интервал.",
+ "Aktualisierung vorübergehend eingeschränkt": "Обновление временно ограничено",
+ "Nächster Versuch {in}": "Повтор {in}",
+ "in weniger als einer Minute": "менее чем через минуту",
+ "Kontingente": "Квоты",
+ "Lokale Statistik": "Локальные данные",
  "Startsymbol": "Значок «Пуск»",
  "Rakete": "Ракета",
  "Funkeln": "Искра",

@@ -1,4 +1,11 @@
 {
+ "Claude-Kontingente aktualisieren": "تحديث حصص Claude",
+ "Bei aktiviertem Claude werden die Kontingente im Hintergrund aktualisiert. Anthropic kann längere Wartezeiten vorgeben.": "تُحدَّث الحصص في الخلفية عند تفعيل Claude. قد تفرض Anthropic فترة انتظار أطول.",
+ "Aktualisierung vorübergehend eingeschränkt": "تحديث البيانات مقيّد مؤقتًا",
+ "Nächster Versuch {in}": "المحاولة التالية {in}",
+ "in weniger als einer Minute": "خلال أقل من دقيقة",
+ "Kontingente": "الحصص",
+ "Lokale Statistik": "إحصاءات محلية",
  "Startsymbol": "أيقونة ابدأ",
  "Rakete": "صاروخ",
  "Funkeln": "بريق",
