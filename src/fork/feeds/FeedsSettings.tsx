@@ -5,6 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { locale, t } from "../../i18n";
 import { feeds } from "../../platform/services";
 import { Button, Group, Row, Select, Switch, TextField } from "../../ui/controls";
+import { setNoticesEnabled } from "../../features/notices/store";
+import { settings } from "../../settings/store";
+import { noticeWords } from "./noticeWords";
 import { FeedPartSettings } from "./FeedPart";
 import type { Candidate, Feed, Folder } from "./service";
 import { errorKey } from "./errors";
@@ -32,6 +35,8 @@ function errorText(code: string): string {
 
 export function FeedsSettings() {
   const [lists, setLists] = useState<{ feeds: Feed[]; folders: Folder[] }>({ feeds: [], folders: [] });
+  const words = noticeWords.use();
+  const live = settings.use().notices.enabled;
   const [address, setAddress] = useState("");
   const [folder, setFolder] = useState(NONE);
   const [busy, setBusy] = useState(false);
@@ -124,6 +129,14 @@ export function FeedsSettings() {
         </Row>
       </Group>
 
+      <Group title={t("Mitteilungen")}>
+        {!live && <Row label={t("Live-Mitteilungen sind aus")}>
+          <Button onClick={() => setNoticesEnabled(true)}>{t("Einschalten")}</Button>
+        </Row>}
+        <Row label={t("Schlüsselwörter im Titel")} hint={t("Durch Kommas trennen. Treffer gelten für alle Feeds.")}>
+          <TextField value={words} onChange={(value) => noticeWords.set(value)} placeholder={t("Schlüsselwörter im Titel")} width="w-56" />
+        </Row>
+      </Group>
       <FeedPartSettings folders={lists.folders} />
       <Group title={t("Abonnements als OPML")}>
         <Row label="OPML" hint={note || undefined}>
@@ -172,6 +185,9 @@ function FeedRow(props: {
       <Row label={t("Abruf")}>
         <Select value={f.interval == null ? NONE : String(f.interval)} options={props.intervalOptions} width="10rem"
           onChange={(v) => props.edit(f.id, { kind: "interval", value: v === NONE ? null : Number(v) })} />
+      </Row>
+      <Row label={t("Mitteilungen")}>
+        <Switch checked={!!f.notices} onChange={(value) => props.edit(f.id, { kind: "notices", value })} label={t("Mitteilungen")} />
       </Row>
       <Row label={t("Bilder von außen zeigen")}>
         <Switch checked={!!f.images} onChange={(v) => props.edit(f.id, { kind: "images", value: v })} label={t("Bilder von außen zeigen")} />

@@ -2726,5 +2726,7 @@
  "Artikel durchsuchen": "البحث في المقالات",
  "Geschlossene Leiste": "الشريط المغلق",
  "Ungelesene Artikel": "المقالات غير المقروءة",
- "Neuester Artikel": "أحدث مقال"
+ "Neuester Artikel": "أحدث مقال",
+ "Schlüsselwörter im Titel": "الكلمات المفتاحية في العنوان",
+ "Durch Kommas trennen. Treffer gelten für alle Feeds.": "افصل بينها بفواصل. تسري على جميع الخلاصات."
 }

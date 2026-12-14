@@ -9,6 +9,7 @@ import { Button, Empty } from "../../ui/controls";
 import { usePresenting } from "../privacy/store";
 import { locale, t } from "../../i18n";
 import { noticeSource } from "../../platform/services";
+import { FeedActions } from "../../fork/feeds/FeedNotice";
 import { CopyCodePill } from "./CopyCode";
 import { isMac } from "../../platform/native";
 import { noticeText, shortTime } from "./format";
@@ -103,6 +104,7 @@ export function NoticesView() {
                       <>
                         {n.title && <div className="truncate text-body font-medium text-label">{n.title}</div>}
                         {noticeText(n, t) && <div className="line-clamp-2 text-caption whitespace-pre-line text-label-2">{noticeText(n, t)}</div>}
+                        {n.feedArticle && <FeedActions notice={n} />}
                         {s.notices.copyCodes && <CodeButton n={n} />}
                       </>
                     )}

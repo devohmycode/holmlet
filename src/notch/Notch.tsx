@@ -54,6 +54,7 @@ import { inBox, type Box } from "../features/taskbar/position";
 import { pressDragged, startPress } from "../features/taskbar/window/press";
 import { DropTrash, useTrashArmed } from "../features/taskbar/window/DropTrash";
 import { useUnseen } from "../lib/changelog";
+import { useNoticeReader } from "../fork/feeds/FeedNotice";
 import { nav, navigate, openOn, takeOpenTarget } from "./nav";
 import { clickedPart, noticeAt, pointedOpen, type Pointed } from "./row/noticeOpen";
 import { navRoute } from "./navRoute";
@@ -124,6 +125,7 @@ export function Notch() {
   plugins.use();
   const visible = toolSettings.filter((t) => t.enabled).map((t) => findTab(t.id)).filter((t): t is NotchTab => !!t);
   const { tabId } = nav.use();
+  useNoticeReader(tabId, visible, findTab);
   // Hidden tool active (e.g. just disabled) → first visible one.
   const tab = pageTabs.find((t) => t.id === tabId) ?? visible.find((t) => t.id === tabId) ?? visible[0] ?? tabs[0];
   // Header actions follow the tool on screen (header.tsx).

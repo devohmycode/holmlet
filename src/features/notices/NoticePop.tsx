@@ -1,4 +1,5 @@
 import { t } from "../../i18n";
+import { feedPop } from "../../fork/feeds/FeedNotice";
 import { openOn } from "../../notch/nav";
 import { isMac } from "../../platform/native";
 import { noticeSource } from "../../platform/services";
@@ -48,6 +49,7 @@ export function ProgressRing({ value, size }: { value: number; size: number }) {
 
 /** A notice in the closed notch as a card: the app's logo, the title (or the app's name) and the first line of the text, a ring while it reports progress, a Copy code button when the text holds a one-time code. */
 export function noticePop(n: Notice, max: number) {
+  if (n.feedArticle) return feedPop(n, max);
   const first = noticeText(n, t).split("\n")[0].trim();
   const ring = n.progress !== null && n.progress !== undefined;
   // The pop is dismissed when presentation mode starts, so the code is never offered while the text is hidden.
